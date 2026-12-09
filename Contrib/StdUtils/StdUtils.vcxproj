@@ -141,6 +141,8 @@
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <OmitFramePointers>true</OmitFramePointers>
+      <!-- Avoid v141 helper imports absent from the explicit VC6 CRT. -->
+      <AdditionalOptions>%(AdditionalOptions) /Zc:threadSafeInit- /Zc:sizedDealloc-</AdditionalOptions>
       <WholeProgramOptimization>true</WholeProgramOptimization>
     </ClCompile>
     <ResourceCompile>
@@ -151,6 +153,8 @@
       <AdditionalDependencies>nsis_pluginapi_unicode.lib;msvcrt_vc6.lib;Shlwapi.lib;Crypt32.lib;Version.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
       <EntryPointSymbol>DllMain</EntryPointSymbol>
+      <!-- msvcrt_vc6.lib predates SAFESEH metadata. -->
+      <AdditionalOptions>%(AdditionalOptions) /SAFESEH:NO</AdditionalOptions>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <TargetMachine>MachineX86</TargetMachine>
@@ -185,6 +189,8 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <PreprocessorDefinitions>STDUTILS_TINY_MODE=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <OmitFramePointers>true</OmitFramePointers>
+      <!-- Avoid v141 helper imports absent from the explicit VC6 CRT. -->
+      <AdditionalOptions>%(AdditionalOptions) /Zc:threadSafeInit- /Zc:sizedDealloc-</AdditionalOptions>
       <WholeProgramOptimization>true</WholeProgramOptimization>
     </ClCompile>
     <ResourceCompile>
@@ -195,6 +201,8 @@
       <AdditionalDependencies>nsis_pluginapi_unicode.lib;msvcrt_vc6.lib;Shlwapi.lib;Crypt32.lib;Version.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
       <EntryPointSymbol>DllMain</EntryPointSymbol>
+      <!-- msvcrt_vc6.lib predates SAFESEH metadata. -->
+      <AdditionalOptions>%(AdditionalOptions) /SAFESEH:NO</AdditionalOptions>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <TargetMachine>MachineX86</TargetMachine>
@@ -228,6 +236,8 @@
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <OmitFramePointers>true</OmitFramePointers>
+      <!-- Avoid v141 helper imports absent from the explicit VC6 CRT. -->
+      <AdditionalOptions>%(AdditionalOptions) /Zc:threadSafeInit- /Zc:sizedDealloc-</AdditionalOptions>
       <WholeProgramOptimization>true</WholeProgramOptimization>
     </ClCompile>
     <ResourceCompile>
@@ -238,6 +248,8 @@
       <AdditionalDependencies>nsis_pluginapi_ansi.lib;msvcrt_vc6.lib;Shlwapi.lib;Crypt32.lib;Version.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
       <EntryPointSymbol>DllMain</EntryPointSymbol>
+      <!-- msvcrt_vc6.lib predates SAFESEH metadata. -->
+      <AdditionalOptions>%(AdditionalOptions) /SAFESEH:NO</AdditionalOptions>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <TargetMachine>MachineX86</TargetMachine>
