@@ -83,11 +83,16 @@ static bool init_mainargs(void)
 	MutexLocker locker(&g_pStdUtilsMutex);
 	if(!s_initialized)
 	{
+		int argc = 0;
+		TCHAR **argv = NULL, **envp = NULL;
 		_startupinfo si = { 0 };
-		if((GETMAINARGS(&s_argc, &s_argv, &s_envp, 0, &si) == 0) || IS_WIN2K)
+		if((GETMAINARGS(&argc, &argv, &envp, 0, &si) == 0) || IS_WIN2K)
 		{
-			if(s_argv != NULL)
+			if((argv != NULL) && (argc > 0))
 			{
+				s_argc = argc;
+				s_argv = argv;
+				s_envp = envp;
 				s_initialized = true;
 				cleanup_register_task(free_mainargs);
 				return true;
@@ -147,7 +152,7 @@ static bool try_parse_arg(const TCHAR *const argstr, const TCHAR *const arg_name
 		else
 		{
 			const size_t arg_len = STRLEN(arg_name);
-			if((separator - arg_offset == arg_len) && (STRNICMP(arg_offset, arg_name, arg_len) == 0))
+			if((static_cast<size_t>(separator - arg_offset) == arg_len) && (STRNICMP(arg_offset, arg_name, arg_len) == 0))
 			{
 				if(dest_buff && (dest_size > 0))
 				{
@@ -176,6 +181,7 @@ bool commandline_get_arg(const TCHAR *const arg_name, TCHAR *const dest_buff, co
 {
 	if(arg_name && arg_name[0] && valid_argname(arg_name))
 	{
+		MutexLocker locker(&g_pStdUtilsMutex);
 		if(s_initialized || init_mainargs())
 		{
 			for(int i = 1; i < s_argc; i++)
@@ -192,6 +198,7 @@ bool commandline_get_arg(const TCHAR *const arg_name, TCHAR *const dest_buff, co
 
 int commandline_get_cnt(void)
 {
+	MutexLocker locker(&g_pStdUtilsMutex);
 	if(s_initialized || init_mainargs())
 	{
 		return (s_argc > 1) ? (s_argc - 1) : 0;
@@ -201,13 +208,14 @@ int commandline_get_cnt(void)
 
 bool commandline_get_raw(const int index, TCHAR *const dest_buff, const size_t dest_size)
 {
-	if(index >= 0)
+	if((index >= 0) && dest_buff && (dest_size > 0))
 	{
+		MutexLocker locker(&g_pStdUtilsMutex);
 		if(s_initialized || init_mainargs())
 		{
-			const int actual_index = index + 1;
-			if(actual_index < s_argc)
+			if(index < (s_argc - 1))
 			{
+				const int actual_index = index + 1;
 				STRNCPY(dest_buff, s_argv[actual_index], dest_size);
 				dest_buff[dest_size-1] = T('\0');
 				return true;
