@@ -69,16 +69,11 @@ static void free_mainargs(void)
 	MutexLocker locker(&g_pStdUtilsMutex);
 	if(s_initialized)
 	{
-		if(s_argv)
-		{
-			for (TCHAR **ptr = s_argv; (*ptr); ++ptr)
-			{
-				free(*ptr);
-			}
-			free(s_argv);
-			s_argv = NULL;
-			s_argc = 0;
-		}
+		// __getmainargs() returns arguments managed by the CRT.
+		// Clear our cached references without freeing CRT-owned storage.
+		s_argv = NULL;
+		s_envp = NULL;
+		s_argc = 0;
 		s_initialized = false;
 	}
 }
