@@ -161,7 +161,9 @@
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <ImportLibrary>$(IntDir)\$(ProjectName).lib</ImportLibrary>
       <AdditionalLibraryDirectories>$(SolutionDir)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <MinimumRequiredVersion>5.0</MinimumRequiredVersion>
+      <!-- Keep the legacy v100 5.00 request; current x86 linkers require 5.01. -->
+      <MinimumRequiredVersion Condition="'$(PlatformToolset)' == 'v100'">5.0</MinimumRequiredVersion>
+      <MinimumRequiredVersion Condition="'$(PlatformToolset)' != 'v100'">5.01</MinimumRequiredVersion>
       <SubSystem>Console</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -209,7 +211,9 @@
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <ImportLibrary>$(IntDir)\$(ProjectName).lib</ImportLibrary>
       <AdditionalLibraryDirectories>$(SolutionDir)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <MinimumRequiredVersion>5.0</MinimumRequiredVersion>
+      <!-- Keep the legacy v100 5.00 request; current x86 linkers require 5.01. -->
+      <MinimumRequiredVersion Condition="'$(PlatformToolset)' == 'v100'">5.0</MinimumRequiredVersion>
+      <MinimumRequiredVersion Condition="'$(PlatformToolset)' != 'v100'">5.01</MinimumRequiredVersion>
       <SubSystem>Console</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -257,7 +261,9 @@
       <ImportLibrary>$(IntDir)\$(ProjectName).lib</ImportLibrary>
       <AdditionalLibraryDirectories>$(SolutionDir)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <SubSystem>Console</SubSystem>
-      <MinimumRequiredVersion>5.0</MinimumRequiredVersion>
+      <!-- Keep the legacy v100 5.00 request; current x86 linkers require 5.01. -->
+      <MinimumRequiredVersion Condition="'$(PlatformToolset)' == 'v100'">5.0</MinimumRequiredVersion>
+      <MinimumRequiredVersion Condition="'$(PlatformToolset)' != 'v100'">5.01</MinimumRequiredVersion>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
