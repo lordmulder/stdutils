@@ -43,48 +43,33 @@ extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
 //Argument count
 #define __ARGC (*__p___argc())
 
-//Command-line parameters buffer
-static volatile bool s_initialized = false;
-static int s_argc = 0;
-static TCHAR **s_argv = NULL;
+///////////////////////////////////////////////////////////////////////////////
+// INITIALIZATION
+///////////////////////////////////////////////////////////////////////////////
+
+#define ARGS_INITIALIZED(_argc,_argv) \
+	((*(_argc) != 0) && (*(_argv)) && ((*(_argv))[0]))
+
+static bool get_mainargs(int *const p_argc, TCHAR ***const p_argv)
+{
+	MutexLocker locker(&g_pStdUtilsMutex);
+	*p_argc = __ARGC;
+	*p_argv = __ARGV;
+	if (!ARGS_INITIALIZED(p_argc, p_argv))
+	{
+		TCHAR **p_envptr = NULL;
+		_startupinfo si = { 0 };
+		__GETMAINARGS(p_argc, p_argv, &p_envptr, 0, &si); /* __getmainargs() does not return a value on old Windows versions! */
+		return ARGS_INITIALIZED(p_argc, p_argv);
+	}
+	return true;
+}
+
+#undef ARGS_INITIALIZED
 
 ///////////////////////////////////////////////////////////////////////////////
 // INTERNAL FUNCTIONS
 ///////////////////////////////////////////////////////////////////////////////
-
-static bool __init_mainargs_helper(const bool force_initialize)
-{
-	s_argc = __ARGC;
-	s_argv = __ARGV;
-	if ((s_argc == 0) || (!s_argv))
-	{
-		if (!force_initialize)
-		{
-			int argc = 0;
-			TCHAR **p_argv = NULL, **p_environ = NULL;
-			_startupinfo si = { 0 };
-			__GETMAINARGS(&argc, &p_argv, &p_environ, 0, &si);
-			return __init_mainargs_helper(true);
-		}
-		return false;
-	}
-	return true;
-}
-
-static bool init_mainargs(void)
-{
-	MutexLocker locker(&g_pStdUtilsMutex);
-	if(!s_initialized)
-	{
-		if (__init_mainargs_helper(false))
-		{
-			s_initialized = true;
-			return true;
-		}
-		return false;
-	}
-	return true;
-}
 
 static bool valid_argname(const TCHAR *const arg_name)
 {
@@ -164,11 +149,13 @@ bool commandline_get_arg(const TCHAR *const arg_name, TCHAR *const dest_buff, co
 {
 	if(arg_name && arg_name[0] && valid_argname(arg_name))
 	{
-		if(s_initialized || init_mainargs())
+		TCHAR **argv = NULL;
+		int argc = 0;
+		if(get_mainargs(&argc, &argv))
 		{
-			for(int i = 1; i < s_argc; i++)
+			for(int i = 1; i < argc; i++)
 			{
-				if(try_parse_arg(STRTRIM_LEFT(s_argv[i]), arg_name, dest_buff, dest_size))
+				if(try_parse_arg(STRTRIM_LEFT(argv[i]), arg_name, dest_buff, dest_size))
 				{
 					return true;
 				}
@@ -180,9 +167,11 @@ bool commandline_get_arg(const TCHAR *const arg_name, TCHAR *const dest_buff, co
 
 int commandline_get_cnt(void)
 {
-	if(s_initialized || init_mainargs())
+	TCHAR **argv = NULL;
+	int argc = 0;
+	if(get_mainargs(&argc, &argv))
 	{
-		return (s_argc > 1) ? (s_argc - 1) : 0;
+		return (argc > 1) ? (argc - 1) : 0;
 	}
 	return -1;
 }
@@ -191,12 +180,14 @@ bool commandline_get_raw(const int index, TCHAR *const dest_buff, const size_t d
 {
 	if(index >= 0)
 	{
-		if(s_initialized || init_mainargs())
+		TCHAR **argv = NULL;
+		int argc = 0;
+		if(get_mainargs(&argc, &argv))
 		{
 			const int actual_index = index + 1;
-			if(actual_index < s_argc)
+			if(actual_index < argc)
 			{
-				STRNCPY(dest_buff, s_argv[actual_index], dest_size);
+				STRNCPY(dest_buff, argv[actual_index], dest_size);
 				dest_buff[dest_size-1] = T('\0');
 				return true;
 			}
