@@ -178,7 +178,7 @@ int commandline_get_cnt(void)
 
 bool commandline_get_raw(const int index, TCHAR *const dest_buff, const size_t dest_size)
 {
-	if(index >= 0)
+	if((index >= 0) && (index < INT_MAX))
 	{
 		TCHAR **argv = NULL;
 		int argc = 0;
