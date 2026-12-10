@@ -31,56 +31,44 @@
 //External
 extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
 
-//Stdlib
-typedef struct { int newmode; } _startupinfo;
-extern "C"
-{
-	int __getmainargs (int *_Argc, char    ***_Argv, char    ***_Env, int _DoWildCard, _startupinfo *_StartInfo);
-	int __wgetmainargs(int *_Argc, wchar_t ***_Argv, wchar_t ***_Env, int _DoWildCard, _startupinfo *_StartInfo);
-}
-
 //Unicode support
 #ifdef UNICODE
-#define GETMAINARGS __wgetmainargs
+#define __ARGV (*__p___wargv())
+#define __GETMAINARGS __wgetmainargs
 #else
-#define GETMAINARGS __getmainargs
-#endif
+#define __ARGV (*__p___argv())
+#define __GETMAINARGS __getmainargs
+#endif // UNICODE
 
-//Ugly Win2k hackage -> in Win2k __[w]getmainargs() did not have return value, so return value will be *undefined* on that OS!
-#define IS_WIN2K (get_winver() < 0x501)
+//Argument count
+#define __ARGC (*__p___argc())
 
 //Command-line parameters buffer
 static volatile bool s_initialized = false;
 static int s_argc = 0;
-static TCHAR **s_argv = NULL, **s_envp = NULL;
+static TCHAR **s_argv = NULL;
 
 ///////////////////////////////////////////////////////////////////////////////
 // INTERNAL FUNCTIONS
 ///////////////////////////////////////////////////////////////////////////////
 
-static inline DWORD get_winver(void)
+static bool __init_mainargs_helper(const bool force_initialize)
 {
-	const DWORD dwVersion = GetVersion();
-	return ((dwVersion & 0xFF) << 8) | ((dwVersion >> 8) & 0xFF);
-}
-
-static void free_mainargs(void)
-{
-	MutexLocker locker(&g_pStdUtilsMutex);
-	if(s_initialized)
+	s_argc = __ARGC;
+	s_argv = __ARGV;
+	if ((s_argc == 0) || (!s_argv))
 	{
-		if(s_argv)
+		if (!force_initialize)
 		{
-			for (TCHAR **ptr = s_argv; (*ptr); ++ptr)
-			{
-				free(*ptr);
-			}
-			free(s_argv);
-			s_argv = NULL;
-			s_argc = 0;
+			int argc = 0;
+			TCHAR **p_argv = NULL, **p_environ = NULL;
+			_startupinfo si = { 0 };
+			__GETMAINARGS(&argc, &p_argv, &p_environ, 0, &si);
+			return __init_mainargs_helper(true);
 		}
-		s_initialized = false;
+		return false;
 	}
+	return true;
 }
 
 static bool init_mainargs(void)
@@ -88,15 +76,10 @@ static bool init_mainargs(void)
 	MutexLocker locker(&g_pStdUtilsMutex);
 	if(!s_initialized)
 	{
-		_startupinfo si = { 0 };
-		if((GETMAINARGS(&s_argc, &s_argv, &s_envp, 0, &si) == 0) || IS_WIN2K)
+		if (__init_mainargs_helper(false))
 		{
-			if(s_argv != NULL)
-			{
-				s_initialized = true;
-				cleanup_register_task(free_mainargs);
-				return true;
-			}
+			s_initialized = true;
+			return true;
 		}
 		return false;
 	}

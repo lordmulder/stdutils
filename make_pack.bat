@@ -4,7 +4,7 @@ REM -------------------------------------------------------------------------
 set "MSC_PATH=c:\Program Files (x86)\Microsoft Visual Studio 10.0\VC\"
 set "GIT_PATH=c:\Program Files\Git"
 REM -------------------------------------------------------------------------
-set "PATH=%GIT_PATH%;%GIT_PATH%\mingw64\bin;%GIT_PATH%\usr\bin;%PATH%"
+set "PATH=%GIT_PATH%\bin;%GIT_PATH%\usr\bin;%PATH%"
 call "%MSC_PATH%\vcvarsall.bat" x86
 if "%VCINSTALLDIR%"=="" (
 	pause
