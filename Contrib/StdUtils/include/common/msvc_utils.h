@@ -39,7 +39,6 @@ long    __declspec(dllimport) clock(void);
 long    __declspec(dllimport) _getpid(void);
 int     __declspec(dllimport) rand(void);
 void    __declspec(dllimport) srand(unsigned int _Seed);
-int     __declspec(dllimport) abs(_In_ int _X);
 void    __declspec(dllimport) _splitpath(const char *path, char *drive, char *dir, char *fname, char *ext);
 void    __declspec(dllimport) _wsplitpath(const wchar_t *path, wchar_t *drive, wchar_t *dir, wchar_t *fname, wchar_t *ext);
 int     __declspec(dllimport) __getmainargs (int *_Argc, char    ***_Argv, char    ***_Env, int _DoWildCard, _startupinfo *_StartInfo);

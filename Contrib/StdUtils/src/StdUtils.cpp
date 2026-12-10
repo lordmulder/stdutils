@@ -21,6 +21,7 @@
 
 #include "StdUtils.h"
 #include "ShellExecAsUser.h"
+#include "MathHelper.h"
 #include "ParameterParser.h"
 #include "InvokeShellVerb.h"
 #include "UnicodeSupport.h"
@@ -1254,9 +1255,9 @@ NSISFUNC(VerifyRealOsVersion)
 	unsigned int expectedVersion[3];
 	unsigned int detectedVersion[3];
 
-	expectedVersion[2] = abs(popint());
-	expectedVersion[1] = abs(popint());
-	expectedVersion[0] = abs(popint());
+	expectedVersion[2] = ABS_SAFE(popint());
+	expectedVersion[1] = ABS_SAFE(popint());
+	expectedVersion[0] = ABS_SAFE(popint());
 
 	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2], &flag))
 	{
@@ -1291,7 +1292,7 @@ NSISFUNC(VerifyRealOsBuildNo)
 	unsigned int expectedBuildNo;
 	unsigned int detectedBuildNo;
 
-	expectedBuildNo = abs(popint());
+	expectedBuildNo = ABS_SAFE(popint());
 	
 	if(!get_real_os_buildNo(&detectedBuildNo, &flag))
 	{
