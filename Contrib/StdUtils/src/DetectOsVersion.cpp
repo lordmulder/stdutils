@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 // StdUtils plug-in for NSIS
-// Copyright (C) 2004-2026 LoRd_MuldeR <MuldeR2@GMX.de>
+// Copyright (C) 2004-2019 LoRd_MuldeR <MuldeR2@GMX.de>
 //
 // This library is free software; you can redistribute it and/or
 // modify it under the terms of the GNU Lesser General Public
@@ -290,9 +290,9 @@ bool get_real_os_buildNo(unsigned int *const buildNo, bool *const pbOverride)
 /*
  * Get friendly OS version name
  */
-const TCHAR *get_os_friendly_name(const unsigned int major, const unsigned int minor, const bool server)
+const TCHAR *get_os_friendly_name(const unsigned int major, const unsigned int minor, const unsigned int build, const bool server)
 {
-	static const size_t NAME_COUNT = 9;
+	static const size_t LEGACY_NAME_COUNT = 8;
 	static const struct
 	{
 		const DWORD major;
@@ -300,7 +300,7 @@ const TCHAR *get_os_friendly_name(const unsigned int major, const unsigned int m
 		const TCHAR name_ws[32];
 		const TCHAR name_sv[32];
 	}
-	s_names[NAME_COUNT] =
+	s_legacy_names[LEGACY_NAME_COUNT] =
 	{
 		{  4, 0, T("Windows NT 4.0"  ), T("Windows NT 4.0 (Server)") },
 		{  5, 0, T("Windows 2000"    ), T("Windows 2000 (Server)"  ) },
@@ -310,14 +310,69 @@ const TCHAR *get_os_friendly_name(const unsigned int major, const unsigned int m
 		{  6, 1, T("Windows 7"       ), T("Windows Server 2008 R2" ) },
 		{  6, 2, T("Windows 8"       ), T("Windows Server 2012"    ) },
 		{  6, 3, T("Windows 8.1"     ), T("Windows Server 2012 R2" ) },
-		{ 10, 0, T("Windows 10"      ), T("Windows Server 2016"    ) }
 	};
 
-	for(size_t i = 0; i < NAME_COUNT; i++)
+	static const size_t WORKSTATION_NAME_COUNT = 2;
+	static const struct
 	{
-		if((s_names[i].major == major) && (s_names[i].minor == minor))
+		const DWORD build;
+		const TCHAR name[32];
+	}
+	s_workstation_names[WORKSTATION_NAME_COUNT + 1] =
+	{
+		{ 10240, T("Windows 10") },
+		{ 22000, T("Windows 11") },
+		{ MAXDWORD, T(""), }
+	};
+
+	static const size_t SERVER_NAME_COUNT = 4;
+	static const struct
+	{
+		const DWORD build;
+		const TCHAR name[32];
+	}
+	s_server_names[SERVER_NAME_COUNT + 1] =
+	{
+		{ 14393, T("Windows Server 2016") },
+		{ 17763, T("Windows Server 2019") },
+		{ 20348, T("Windows Server 2022") },
+		{ 26100, T("Windows Server 2025") },
+		{ MAXDWORD, T(""), }
+	};
+
+	if (major == 10)
+	{
+		if(!server)
 		{
-			return server ? (&s_names[i].name_sv[0]) : (&s_names[i].name_ws[0]);
+			for(size_t i = 0; i < WORKSTATION_NAME_COUNT; i++)
+			{
+				if((build >= s_workstation_names[i].build) && (build < s_workstation_names[i+1].build))
+				{
+					return s_workstation_names[i].name;
+				}
+			}
+			return s_workstation_names[0].name;
+		}
+		else
+		{
+			for(size_t i = 0; i < SERVER_NAME_COUNT; i++)
+			{
+				if((build >= s_server_names[i].build) && (build < s_server_names[i+1].build))
+				{
+					return s_server_names[i].name;
+				}
+			}
+			return s_server_names[0].name;
+		}
+	}
+	else
+	{
+		for(size_t i = 0; i < LEGACY_NAME_COUNT; i++)
+		{
+			if((s_legacy_names[i].major == major) && (s_legacy_names[i].minor == minor))
+			{
+				return server ? (&s_legacy_names[i].name_sv[0]) : (&s_legacy_names[i].name_ws[0]);
+			}
 		}
 	}
 
@@ -365,135 +420,79 @@ bool get_os_server_edition(bool *const bIsServer)
 }
 
 /*
- * Get the Windows 10 release ID
+ * Get friendly name of the Windows 10 release ID
  */
-int get_os_release_id(DWORD *const releaseId)
+const TCHAR *get_os_release_name(const unsigned int major, const unsigned int minor, const unsigned int build, const bool server)
 {
-	static const size_t RELEASE_COUNT = 9;
+	static const size_t NAME_COUNT_WIN10 = 14;
 	static const struct
 	{
-		const DWORD buildNmbr;
-		const DWORD releaseId;
+		const DWORD build;
+		const TCHAR releaseName[32];
 	}
-	s_releases[RELEASE_COUNT] =
+	s_names_win10[NAME_COUNT_WIN10] =
 	{
-		{ 10240, 1507 }, //Threshold 1
-		{ 10586, 1511 }, //Threshold 2
-		{ 14393, 1607 }, //Redstone 1
-		{ 15063, 1703 }, //Redstone 2
-		{ 16299, 1709 }, //Redstone 3
-		{ 17134, 1803 }, //Redstone 4
-		{ 17763, 1809 }, //Redstone 5
-		{ 18362, 1903 }, //19H1
-		{ 18363, 1909 }  //19H2
+		{ 10240, T("RTM" ) },
+		{ 10586, T("1511") },
+		{ 14393, T("1607") },
+		{ 15063, T("1703") },
+		{ 16299, T("1709") },
+		{ 17134, T("1803") },
+		{ 17763, T("1809") },
+		{ 18362, T("1903") },
+		{ 18363, T("1909") },
+		{ 19041, T("2004") },
+		{ 19042, T("20H2") },
+		{ 19043, T("21H1") },
+		{ 19044, T("21H2") },
+		{ 19045, T("22H2") },
 	};
 
-	*releaseId = DWORD(-1);
-
-	//Check for Windows 10
-	unsigned int realOsMajor, realOsMinor, realOsSPack;
-	bool overrideFlag;
-	if(get_real_os_version(&realOsMajor, &realOsMinor, &realOsSPack, &overrideFlag))
+	static const size_t NAME_COUNT_WIN11 = 7;
+	static const struct
 	{
-		if(realOsMajor < 10)
+		const DWORD build;
+		const TCHAR releaseName[32];
+	}
+	s_names_win11[NAME_COUNT_WIN11] =
+	{
+		{ 22000, T("RTM" ) },
+		{ 22621, T("22H2") },
+		{ 22631, T("23H2") },
+		{ 26100, T("24H2") },
+		{ 26200, T("25H2") },
+		{ 26300, T("26H2") },
+		{ 28000, T("26H1") }
+	};
+
+	if ((major == 10) && (minor == 0) && (!server))
+	{
+		if (build < 22000)
 		{
-			return 0; /*Not running on Windows 10+*/
+			for(size_t i = 0; i < NAME_COUNT_WIN10; i++)
+			{
+				if(s_names_win10[i].build == build)
+				{
+					return s_names_win10[i].releaseName;
+				}
+			}
 		}
+		else
+		{
+			for(size_t i = 0; i < NAME_COUNT_WIN11; i++)
+			{
+				if(s_names_win11[i].build == build)
+				{
+					return s_names_win11[i].releaseName;
+				}
+			}
+		}
+		return T("unknown");
 	}
 	else
 	{
-		return -1; /*failed to detect real OS version*/
+		return T("unavail");
 	}
-
-	//Read the real OS build number
-	unsigned int realOsBuild;
-	if(get_real_os_buildNo(&realOsBuild, &overrideFlag))
-	{
-		//Try to get release id from LUT
-		for(size_t i = 0; i < RELEASE_COUNT; ++i)
-		{
-			if(realOsBuild == s_releases[i].buildNmbr)
-			{
-				*releaseId = s_releases[i].releaseId;
-				return 1;
-			}
-		}
-	}
-
-	//Read the release id from registry
-	HKEY hKeyCurrentVersion;
-	if(RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", 0, STANDARD_RIGHTS_READ | KEY_QUERY_VALUE, &hKeyCurrentVersion) == ERROR_SUCCESS)
-	{
-		const DWORD buffSize = 256;
-		BYTE data[buffSize];
-		DWORD type = REG_NONE, size = buffSize;
-		if(RegQueryValueExW(hKeyCurrentVersion, L"ReleaseId", NULL, &type, &data[0], &size) == ERROR_SUCCESS)
-		{
-			if(((type == REG_SZ) || (type == REG_EXPAND_SZ) || (type == REG_MULTI_SZ)) && (size >= sizeof(WCHAR)))
-			{
-				if(const WCHAR *const regIdStr = reinterpret_cast<const WCHAR*>(&data[0]))
-				{
-					unsigned long regIdVal;
-					if(swscanf(regIdStr, L"%lu", &regIdVal) == 1)
-					{
-						*releaseId = regIdVal;
-					}
-				}
-			}
-			else if((type == REG_DWORD) && (size >= sizeof(DWORD)))
-			{
-				if(const DWORD *const regIdPtr = reinterpret_cast<const DWORD*>(&data[0]))
-				{
-					*releaseId = (*regIdPtr);
-				}
-			}
-			else if((type == REG_QWORD) && (size >= sizeof(ULARGE_INTEGER)))
-			{
-				if(const ULARGE_INTEGER *const regIdPtr = reinterpret_cast<const ULARGE_INTEGER*>(&data[0]))
-				{
-					*releaseId = regIdPtr->LowPart;
-				}
-			}
-		}
-		RegCloseKey(hKeyCurrentVersion);
-	}
-
-	return ((*releaseId) != DWORD(-1)) ? 1 : (-1);
-}
-
-/*
- * Get friendly name of the Windows 10 release ID
- */
-const TCHAR *get_os_release_name(const unsigned int releaseId)
-{
-	static const size_t NAME_COUNT = 9;
-	static const struct
-	{
-		const DWORD releaseId;
-		const TCHAR releaseName[32];
-	}
-	s_names[NAME_COUNT] =
-	{
-		{ 1507 , T("Threshold 1") },
-		{ 1511 , T("Threshold 2") },
-		{ 1607 , T("Redstone 1" ) },
-		{ 1703 , T("Redstone 2" ) },
-		{ 1709 , T("Redstone 3" ) },
-		{ 1803 , T("Redstone 4" ) },
-		{ 1809 , T("Redstone 5" ) },
-		{ 1903 , T("19H1"       ) },
-		{ 1909 , T("19H2"       ) }
-	};
-
-	for(size_t i = 0; i < NAME_COUNT; i++)
-	{
-		if(s_names[i].releaseId == releaseId)
-		{
-			return s_names[i].releaseName;
-		}
-	}
-
-	return T("unknown");
 }
 
 //===========================================================================

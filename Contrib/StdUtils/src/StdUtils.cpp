@@ -1318,10 +1318,16 @@ NSISFUNC(GetRealOsName)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	bool flag;
-	unsigned int detectedVersion[3];
+	bool flag = false;
+	unsigned int detectedVersion[3], detectedBuild;
 
 	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2], &flag))
+	{
+		pushstring(T("error"));
+		return;
+	}
+
+	if(!get_real_os_buildNo(&detectedBuild, &flag))
 	{
 		pushstring(T("error"));
 		return;
@@ -1332,7 +1338,7 @@ NSISFUNC(GetRealOsName)
 		flag = false;
 	}
 
-	pushstring(get_os_friendly_name(detectedVersion[0], detectedVersion[1], flag));
+	pushstring(get_os_friendly_name(detectedVersion[0], detectedVersion[1], detectedBuild, flag));
 }
 
 NSISFUNC(GetOsEdition)
@@ -1355,16 +1361,7 @@ NSISFUNC(GetOsReleaseId)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	DWORD releaseId;
-	const int result = get_os_release_id(&releaseId);
-	if(result > 0)
-	{
-		pushint((releaseId > DWORD(INT_MAX)) ? INT_MAX : static_cast<int>(releaseId));
-	}
-	else
-	{
-		pushstring((result < 0) ? T("error") : T("unavail"));
-	}
+	pushstring(T("unavail")); /* the concept of "release id" has been abandoned! */
 }
 
 NSISFUNC(GetOsReleaseName)
@@ -1372,16 +1369,27 @@ NSISFUNC(GetOsReleaseName)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	DWORD releaseId;
-	const int result = get_os_release_id(&releaseId);
-	if(result > 0)
+	bool flag = false;
+	unsigned int detectedVersion[3], detectedBuild;
+
+	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2], &flag))
 	{
-		pushstring(get_os_release_name(releaseId)); /*translate*/
+		pushstring(T("error"));
+		return;
 	}
-	else
+
+	if(!get_real_os_buildNo(&detectedBuild, &flag))
 	{
-		pushstring((result < 0) ? T("error") : T("unavail"));
+		pushstring(T("error"));
+		return;
 	}
+
+	if(!get_os_server_edition(&flag))
+	{
+		flag = false;
+	}
+
+	pushstring(get_os_release_name(detectedVersion[0], detectedVersion[1], detectedBuild, flag));
 }
 
 ///////////////////////////////////////////////////////////////////////////////

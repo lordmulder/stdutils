@@ -55,7 +55,7 @@ SectionEnd
 Section
 	${StdUtils.GetRealOSVersion} $1 $2 $3
 	${StdUtils.GetRealOSBuildNo} $4
-	DetailPrint "Windows NT v$1.$2, ServicePack $3, Build $4"
+	DetailPrint "Windows NT, Version $1.$2, ServicePack $3, Build $4"
 	
 	${StdUtils.GetOSEdition} $1
 	DetailPrint "Edition: $1"
@@ -63,8 +63,8 @@ Section
 	${StdUtils.GetRealOSName} $1
 	DetailPrint "Friendly name: $\"$1$\""
 	
-	${StdUtils.GetOSReleaseId} $1
-	DetailPrint "Release Id: v$1"
+	#${StdUtils.GetOSReleaseId} $1
+	#DetailPrint "Release Id: $1"
 	
 	${StdUtils.GetOSReleaseName} $1
 	DetailPrint "Release name: $\"$1$\""
