@@ -184,9 +184,9 @@ bool commandline_get_raw(const int index, TCHAR *const dest_buff, const size_t d
 		int argc = 0;
 		if(get_mainargs(&argc, &argv))
 		{
-			const int actual_index = index + 1;
-			if(actual_index < argc)
+			if((argc > 1) && (index < (argc - 1)))
 			{
+				const int actual_index = index + 1;
 				STRNCPY(dest_buff, argv[actual_index], dest_size);
 				dest_buff[dest_size-1] = T('\0');
 				return true;
