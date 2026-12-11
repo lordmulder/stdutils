@@ -141,6 +141,3 @@ int _tmain(const int argc, TCHAR **const argv)
     puts("process handle token tests passed");
     return 0;
 }
-
-
-
