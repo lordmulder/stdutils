@@ -1052,7 +1052,9 @@ NSISFUNC(ExecShellWaitEx)
 		if(VALID_HANDLE(shInfo.hProcess))
 		{
 			TCHAR out[32];
-			SNPRINTF(out, 32, T("hProc:%08X"), shInfo.hProcess);
+			// Keep the established x86 token representation while matching the %X argument type.
+			const unsigned int process_handle_value = static_cast<unsigned int>(reinterpret_cast<ULONG_PTR>(shInfo.hProcess));
+			SNPRINTF(out, 32, T("hProc:%08X"), process_handle_value);
 			pushstring(out);
 			pushstring(_T("ok"));
 		}
@@ -1080,8 +1082,10 @@ NSISFUNC(WaitForProcEx)
 	MAKESTR(temp, g_stringsize);
 	popstringn(temp, 0);
 
-	HANDLE hProc = NULL;
-	int result = SSCANF(temp, T("hProc:%X"), &hProc);
+	// The %X scanner requires unsigned int *, then the value can be converted to a Win32 HANDLE.
+	unsigned int process_handle_value = 0;
+	const int result = SSCANF(temp, T("hProc:%X"), &process_handle_value);
+	HANDLE hProc = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(process_handle_value));
 
 	DWORD dwExitCode = 0;
 	bool success = false;
