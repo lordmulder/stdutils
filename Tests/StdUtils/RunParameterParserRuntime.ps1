@@ -42,4 +42,3 @@ Write-Output "ProcessExitCode=$exitCode"
 if ($exitCode -ne 0) { Write-Error "Runtime ownership probe exited with code $exitCode"; exit 1 }
 Write-Output 'Runtime ownership probe passed.'
 exit 0
-
