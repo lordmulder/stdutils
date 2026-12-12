@@ -47,25 +47,22 @@ extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
 // INITIALIZATION
 ///////////////////////////////////////////////////////////////////////////////
 
-#define ARGS_INITIALIZED(_argc,_argv) \
-	((*(_argc) != 0) && (*(_argv)) && ((*(_argv))[0]))
-
 static bool get_mainargs(int *const p_argc, TCHAR ***const p_argv)
 {
 	MutexLocker locker(&g_pStdUtilsMutex);
-	*p_argc = __ARGC;
-	*p_argv = __ARGV;
-	if (!ARGS_INITIALIZED(p_argc, p_argv))
+	if((*p_argv = __ARGV) != NULL)
 	{
-		TCHAR **p_envptr = NULL;
-		_startupinfo si = { 0 };
-		__GETMAINARGS(p_argc, p_argv, &p_envptr, 0, &si); /* __getmainargs() does not return a value on old Windows versions! */
-		return ARGS_INITIALIZED(p_argc, p_argv);
+		*p_argc = __ARGC;
+		return true;
 	}
-	return true;
+	else
+	{
+		_startupinfo si = { 0 };
+		TCHAR **p_envptr;
+		__GETMAINARGS(p_argc, p_argv, &p_envptr, 0, &si); /* __getmainargs() does not return a value on old Windows versions! */
+		return (*p_argv != NULL);
+	}
 }
-
-#undef ARGS_INITIALIZED
 
 ///////////////////////////////////////////////////////////////////////////////
 // INTERNAL FUNCTIONS
