@@ -30,23 +30,17 @@
 #include "msvc_utils.h"
 
 //Forward declaration
-static bool get_os_info(OSVERSIONINFOEXW *const osInfo);
-static bool verify_os_version(const DWORD major, const DWORD minor, const WORD spack);
-static bool verify_os_buildNo(const DWORD buildNo);
-static inline DWORD initialize_step_size(const DWORD &limit);
-static void sanitize_nt_headers(const HMODULE hModule);
+static bool rtl_get_version(OSVERSIONINFOEXW *const osInfo);
 
 //External vars
 extern bool g_bStdUtilsVerbose;
 extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
-extern HINSTANCE g_StdUtilsInstance;
 
 //Lazy initialization vars
 static volatile unsigned int g_os_version_major = 0;
 static volatile unsigned int g_os_version_minor = 0;
 static volatile unsigned int g_os_version_spack = 0;
 static volatile unsigned int g_os_version_build = 0;
-static volatile bool g_os_version_bOverride = false;
 
 // OS build-specific information
 typedef struct
@@ -70,38 +64,31 @@ static inline DWORD SAFE_ADD(const DWORD &a, const DWORD &b, const DWORD &limit 
 /*
  * Determine the *real* Windows version
  */
-bool get_real_os_version(unsigned int *const major, unsigned int *const minor, unsigned int *const spack, bool *const pbOverride)
+bool get_real_os_version(unsigned int *const major, unsigned int *const minor, unsigned int *const spack)
 {
 	static const DWORD MAX_VALUE = 0xFFFF;
-
 	*major = *minor = *spack = 0;
-	*pbOverride = false;
 	
 	//Enter critical section
 	MutexLocker lock(&g_pStdUtilsMutex);
 
 	//Already initialized?
-	if((g_os_version_major != 0) || (g_os_version_minor != 0) || (g_os_version_spack != 0))
+	if(g_os_version_major != 0)
 	{
 		*major = g_os_version_major;
 		*minor = g_os_version_minor;
 		*spack = g_os_version_spack;
-		*pbOverride = g_os_version_bOverride;
 		return true;
 	}
 
 	//Temporary unlock
 	lock.unlock();
 
-	//Let's do some basic sanity checking first
-	sanitize_nt_headers(g_StdUtilsInstance);
-	sanitize_nt_headers(GetModuleHandle(NULL));
-
 	//Initialize local variables
 	OSVERSIONINFOEXW osvi;
 
 	//Try GetVersionEx() first
-	if(get_os_info(&osvi) == FALSE)
+	if(rtl_get_version(&osvi) == FALSE)
 	{
 		if(g_bStdUtilsVerbose)
 		{
@@ -111,7 +98,7 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 	}
 
 	//Make sure we are running on NT
-	if(osvi.dwPlatformId == VER_PLATFORM_WIN32_NT)
+	if((osvi.dwPlatformId == VER_PLATFORM_WIN32_NT) && (osvi.dwMajorVersion >= 4))
 	{
 		*major = osvi.dwMajorVersion;
 		*minor = osvi.dwMinorVersion;
@@ -119,80 +106,24 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 	}
 	else
 	{
-		//Workaround for Windows 9x comaptibility mode
-		if(verify_os_version(4, 0, 0))
-		{
-			*pbOverride = true;
-			*major = 4;
-		}
-		else
-		{
-			//Really not running on Windows NT
-			return false;
-		}
-	}
-
-	//Determine the real *major* version first
-	for(DWORD nextMajor = (*major) + 1; nextMajor <= MAX_VALUE; nextMajor++)
-	{
-		if(verify_os_version(nextMajor, 0, 0))
-		{
-			*major = nextMajor;
-			*minor = *spack = 0;
-			*pbOverride = true;
-			continue;
-		}
-		break;
-	}
-
-	//Now also determine the real *minor* version
-	for(DWORD nextMinor = (*minor) + 1; nextMinor <= MAX_VALUE; nextMinor++)
-	{
-		if(verify_os_version((*major), nextMinor, 0))
-		{
-			*minor = nextMinor;
-			*spack = 0;
-			*pbOverride = true;
-			continue;
-		}
-		break;
-	}
-
-	//Finally determine the real *servicepack* version
-	for(WORD nextSpack = (*spack) + 1; nextSpack <= MAX_VALUE; nextSpack++)
-	{
-		if(verify_os_version((*major), (*minor), nextSpack))
-		{
-			*spack = nextSpack;
-			*pbOverride = true;
-			continue;
-		}
-		break;
-	}
-
-	//Overflow detected?
-	if((*major >= MAX_VALUE) || (*minor >= MAX_VALUE) || (*spack >= MAX_VALUE))
-	{
-		return false;
+		return false; /* Not running on Windows NT, unsupported operating system! */
 	}
 
 	//Enter critical section
 	lock.relock();
 
 	//Save the results
-	if((g_os_version_major == 0) && (g_os_version_minor == 0) && (g_os_version_spack == 0))
+	if(g_os_version_major == 0)
 	{
 		g_os_version_major = *major;
 		g_os_version_minor = *minor;
 		g_os_version_spack = *spack;
-		g_os_version_bOverride = g_os_version_bOverride || (*pbOverride);
 	}
 	else
 	{
 		*major = g_os_version_major;
 		*minor = g_os_version_minor;
 		*spack = g_os_version_spack;
-		*pbOverride = g_os_version_bOverride;
 	}
 
 	//Done
@@ -202,12 +133,10 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 /*
  * Determine the *real* Windows build number
  */
-bool get_real_os_buildNo(unsigned int *const buildNo, bool *const pbOverride)
+bool get_real_os_buildNo(unsigned int *const buildNo)
 {
 	static const DWORD MAX_BUILDNO = (((DWORD)~((DWORD)0)) >> 1);
-
 	*buildNo = 0;
-	*pbOverride = false;
 	
 	//Enter critical section
 	MutexLocker lock(&g_pStdUtilsMutex);
@@ -216,7 +145,6 @@ bool get_real_os_buildNo(unsigned int *const buildNo, bool *const pbOverride)
 	if(g_os_version_build != 0)
 	{
 		*buildNo = g_os_version_build;
-		*pbOverride = g_os_version_bOverride;
 		return true;
 	}
 
@@ -229,7 +157,7 @@ bool get_real_os_buildNo(unsigned int *const buildNo, bool *const pbOverride)
 	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 
 	//Try GetVersionEx() first
-	if(get_os_info(&osvi) == FALSE)
+	if(rtl_get_version(&osvi) == FALSE)
 	{
 		if(g_bStdUtilsVerbose)
 		{
@@ -239,44 +167,13 @@ bool get_real_os_buildNo(unsigned int *const buildNo, bool *const pbOverride)
 	}
 
 	//Make sure we are running on NT
-	if(osvi.dwPlatformId == VER_PLATFORM_WIN32_NT)
+	if((osvi.dwPlatformId == VER_PLATFORM_WIN32_NT) && (osvi.dwMajorVersion >= 4))
 	{
 		*buildNo = osvi.dwBuildNumber;
 	}
 	else
 	{
-		//Workaround for Windows 9x comaptibility mode
-		if(verify_os_version(4, 0, 0))
-		{
-			*pbOverride = true;
-			*buildNo = 1381;
-		}
-		else
-		{
-			//Really not running on Windows NT
-			return false;
-		}
-	}
-
-	//Determine the real build number
-	if (verify_os_buildNo(SAFE_ADD((*buildNo), 1, MAX_BUILDNO)))
-	{
-		DWORD stepSize = initialize_step_size(MAX_BUILDNO);
-		for (DWORD nextBuildNo = SAFE_ADD((*buildNo), stepSize, MAX_BUILDNO); (*buildNo) < MAX_BUILDNO; nextBuildNo = SAFE_ADD((*buildNo), stepSize, MAX_BUILDNO))
-		{
-			if (verify_os_buildNo(nextBuildNo))
-			{
-				*buildNo = nextBuildNo;
-				*pbOverride = true;
-				continue;
-			}
-			if (stepSize > 1)
-			{
-				stepSize = stepSize / 2;
-				continue;
-			}
-			break;
-		}
+		return false; /* Not running on Windows NT, unsupported operating system! */
 	}
 
 	//Enter critical section
@@ -286,12 +183,10 @@ bool get_real_os_buildNo(unsigned int *const buildNo, bool *const pbOverride)
 	if(g_os_version_build == 0)
 	{
 		g_os_version_build = *buildNo;
-		g_os_version_bOverride = g_os_version_bOverride || (*pbOverride);
 	}
 	else
 	{
 		*buildNo = g_os_version_build;
-		*pbOverride = g_os_version_bOverride;
 	}
 
 	//Done
@@ -389,7 +284,7 @@ bool get_os_server_edition(bool *const bIsServer)
 	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 
 	//Check for server/workstation edition
-	if(get_os_info(&osvi))
+	if(rtl_get_version(&osvi))
 	{
 		switch(osvi.wProductType)
 		{
@@ -467,40 +362,19 @@ const TCHAR *get_os_release_name(const unsigned int major, const unsigned int mi
 //===========================================================================
 
 typedef LONG(__stdcall *RtlGetVersion)(LPOSVERSIONINFOEXW);
-typedef LONG(__stdcall *RtlVerifyVersionInfo)(LPOSVERSIONINFOEXW, ULONG, ULONGLONG);
-
-/*
- * Initialize OSVERSIONINFOEXW structure
- */
-static void initialize_os_version(OSVERSIONINFOEXW *const osInfo)
-{
-	memset(osInfo, 0, sizeof(OSVERSIONINFOEXW));
-	osInfo->dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
-}
-
-/*
- * Determine initial step size
- */
-static inline DWORD initialize_step_size(const DWORD &limit)
-{
-	DWORD result = 1;
-	while (result < limit)
-	{
-		result = SAFE_ADD(result, result);
-	}
-	return result;
-}
 
 /*
  * Get OS version info
  */
-static bool get_os_info(OSVERSIONINFOEXW *const osInfo)
+static bool rtl_get_version(OSVERSIONINFOEXW *const osInfo)
 {
+	memset(osInfo, 0, sizeof(OSVERSIONINFOEXW));
+	osInfo->dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
+
 	if (const HMODULE ntdll = GetModuleHandleW(L"ntdll"))
 	{
 		if (const RtlGetVersion pRtlGetVersion = (RtlGetVersion) GetProcAddress(ntdll, "RtlGetVersion"))
 		{
-			initialize_os_version(osInfo);
 			if (pRtlGetVersion(osInfo) == 0)
 			{
 				return true;
@@ -509,130 +383,7 @@ static bool get_os_info(OSVERSIONINFOEXW *const osInfo)
 	}
 
 	//Fallback
-	initialize_os_version(osInfo);
 	return (GetVersionExW((LPOSVERSIONINFOW)osInfo) != FALSE);
-}
-
-/*
- * Verify OS version info
- */
-static bool verify_os_info(OSVERSIONINFOEXW *const osInfo, const ULONG typeMask, const ULONGLONG condMask)
-{
-	if (const HMODULE ntdll = GetModuleHandleW(L"ntdll"))
-	{
-		if (const RtlVerifyVersionInfo pRtlVerifyVersionInfo = (RtlVerifyVersionInfo) GetProcAddress(ntdll, "RtlVerifyVersionInfo"))
-		{
-			if (pRtlVerifyVersionInfo(osInfo, typeMask, condMask) == 0)
-			{
-				return true;
-			}
-		}
-	}
-
-	//Fallback
-	return (VerifyVersionInfoW(osInfo, typeMask, condMask) != FALSE);
-}
-
-/*
- * Verify a specific Windows version
- */
-static bool verify_os_version(const DWORD major, const DWORD minor, const WORD spack)
-{
-	OSVERSIONINFOEXW osvi;
-	DWORDLONG dwlConditionMask = 0;
-
-	//Initialize the OSVERSIONINFOEX structure
-	initialize_os_version(&osvi);
-
-	//Fille the OSVERSIONINFOEX structure
-	osvi.dwMajorVersion    = major;
-	osvi.dwMinorVersion    = minor;
-	osvi.wServicePackMajor = spack;
-	osvi.dwPlatformId      = VER_PLATFORM_WIN32_NT;
-
-	//Initialize the condition mask
-	VER_SET_CONDITION(dwlConditionMask, VER_MAJORVERSION,     VER_GREATER_EQUAL);
-	VER_SET_CONDITION(dwlConditionMask, VER_MINORVERSION,     VER_GREATER_EQUAL);
-	VER_SET_CONDITION(dwlConditionMask, VER_SERVICEPACKMAJOR, VER_GREATER_EQUAL);
-	VER_SET_CONDITION(dwlConditionMask, VER_PLATFORMID,       VER_EQUAL);
-
-	// Perform the test
-	const BOOL ret = verify_os_info(&osvi, VER_MAJORVERSION | VER_MINORVERSION | VER_SERVICEPACKMAJOR | VER_PLATFORMID, dwlConditionMask);
-
-	//Error checking
-	if(!ret)
-	{
-		if(GetLastError() != ERROR_OLD_WIN_VERSION)
-		{
-			if(g_bStdUtilsVerbose)
-			{
-				MessageBox(0, T("VerifyVersionInfo() has failed, cannot test Windows version!"), T("StdUtils::verify_os_version"), MB_ICONERROR|MB_TOPMOST);
-			}
-		}
-	}
-
-	return (ret != FALSE);
-}
-
-/*
- * Verify a specific Windows build
- */
-static bool verify_os_buildNo(const DWORD buildNo)
-{
-	OSVERSIONINFOEXW osvi;
-	DWORDLONG dwlConditionMask = 0;
-
-	//Initialize the OSVERSIONINFOEX structure
-	initialize_os_version(&osvi);
-
-	//Fille the OSVERSIONINFOEX structure
-	osvi.dwBuildNumber = buildNo;
-
-	//Initialize the condition mask
-	VER_SET_CONDITION(dwlConditionMask, VER_BUILDNUMBER, VER_GREATER_EQUAL);
-
-	// Perform the test
-	const BOOL ret = verify_os_info(&osvi, VER_BUILDNUMBER, dwlConditionMask);
-
-	//Error checking
-	if(!ret)
-	{
-		if(GetLastError() != ERROR_OLD_WIN_VERSION)
-		{
-			if(g_bStdUtilsVerbose)
-			{
-				MessageBox(0, T("VerifyVersionInfo() has failed, cannot test Windows version!"), T("StdUtils::verify_os_buildNo"), MB_ICONERROR|MB_TOPMOST);
-			}
-		}
-	}
-
-	return (ret != FALSE);
-}
-
-/*
- * Detect EXE and DLL header corruptions
- */
-void sanitize_nt_headers(const HMODULE hModule)
-{
-	if (hModule)
-	{
-		const BYTE *const baseAddr = reinterpret_cast<const BYTE*>(hModule);
-		if (reinterpret_cast<const IMAGE_NT_HEADERS32*>(reinterpret_cast<const IMAGE_DOS_HEADER*>(baseAddr)->e_lfanew + baseAddr)->OptionalHeader.Win32VersionValue)
-		{
-			TCHAR exeFileName[MAX_PATH], messageBuff[MAX_PATH + 40];
-			const DWORD ret = GetModuleFileName(hModule, exeFileName, MAX_PATH);
-			if((ret > 0) && (ret < MAX_PATH))
-			{
-				if(SNPRINTF(messageBuff, MAX_PATH + 40, T("%s is not a valid Win32 application!"), exeFileName) > 0)
-				{
-					FatalAppExit(0, messageBuff);
-					TerminateProcess(GetCurrentProcess(), UINT(-1));
-				}
-			}
-			FatalAppExit(0, T("This is not a valid Win32 application!"));
-			TerminateProcess(GetCurrentProcess(), UINT(-1));
-		}
-	}
 }
 
 /*eof*/

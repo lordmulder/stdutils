@@ -1209,10 +1209,9 @@ NSISFUNC(GetRealOsVersion)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	bool flag;
 	unsigned int version[3];
 
-	if(get_real_os_version(&version[0], &version[1], &version[2], &flag))
+	if(get_real_os_version(&version[0], &version[1], &version[2]))
 	{
 		pushint(version[2]);
 		pushint(version[1]);
@@ -1231,10 +1230,9 @@ NSISFUNC(GetRealOsBuildNo)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	bool flag;
 	unsigned int buildNumber;
 
-	if(get_real_os_buildNo(&buildNumber, &flag))
+	if(get_real_os_buildNo(&buildNumber))
 	{
 		pushint(buildNumber);
 	}
@@ -1249,7 +1247,6 @@ NSISFUNC(VerifyRealOsVersion)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	bool flag;
 	unsigned int expectedVersion[3];
 	unsigned int detectedVersion[3];
 
@@ -1257,7 +1254,7 @@ NSISFUNC(VerifyRealOsVersion)
 	expectedVersion[1] = ABS_SAFE(popint());
 	expectedVersion[0] = ABS_SAFE(popint());
 
-	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2], &flag))
+	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2]))
 	{
 		pushstring(T("error"));
 		return;
@@ -1286,13 +1283,12 @@ NSISFUNC(VerifyRealOsBuildNo)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	bool flag;
 	unsigned int expectedBuildNo;
 	unsigned int detectedBuildNo;
 
 	expectedBuildNo = ABS_SAFE(popint());
 	
-	if(!get_real_os_buildNo(&detectedBuildNo, &flag))
+	if(!get_real_os_buildNo(&detectedBuildNo))
 	{
 		pushstring(T("error"));
 		return;
@@ -1317,27 +1313,27 @@ NSISFUNC(GetRealOsName)
 	EXDLL_INIT();
 	REGSITER_CALLBACK();
 
-	bool flag = false;
 	unsigned int detectedVersion[3], detectedBuild;
+	bool isServer = false;
 
-	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2], &flag))
+	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2]))
 	{
 		pushstring(T("error"));
 		return;
 	}
 
-	if(!get_real_os_buildNo(&detectedBuild, &flag))
+	if(!get_real_os_buildNo(&detectedBuild))
 	{
 		pushstring(T("error"));
 		return;
 	}
 
-	if(!get_os_server_edition(&flag))
+	if(!get_os_server_edition(&isServer))
 	{
-		flag = false;
+		isServer = false;
 	}
 
-	pushstring(get_os_friendly_name(detectedVersion[0], detectedVersion[1], detectedBuild, flag));
+	pushstring(get_os_friendly_name(detectedVersion[0], detectedVersion[1], detectedBuild, isServer));
 }
 
 NSISFUNC(GetOsEdition)
@@ -1371,13 +1367,13 @@ NSISFUNC(GetOsReleaseName)
 	bool flag = false;
 	unsigned int detectedVersion[3], detectedBuild;
 
-	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2], &flag))
+	if(!get_real_os_version(&detectedVersion[0], &detectedVersion[1], &detectedVersion[2]))
 	{
 		pushstring(T("error"));
 		return;
 	}
 
-	if(!get_real_os_buildNo(&detectedBuild, &flag))
+	if(!get_real_os_buildNo(&detectedBuild))
 	{
 		pushstring(T("error"));
 		return;
