@@ -37,9 +37,9 @@ RequestExecutionLevel user
 ShowInstDetails show
 
 Section
-	DetailPrint 'ExecShellWait: "$SYSDIR\mspaint.exe"'
+	DetailPrint 'ExecShellWait: "$SYSDIR\cmd.exe"'
 	Sleep 1000
-	${StdUtils.ExecShellWaitEx} $0 $1 "$SYSDIR\mspaint.exe" "open" "" ;try to launch the process
+	${StdUtils.ExecShellWaitEx} $0 $1 "$SYSDIR\cmd.exe" "open" "/c pause" ;try to launch the process
 
 	DetailPrint "Result: $0 -> $1" ;returns "ok", "no_wait" or "error".
 	StrCmp $0 "error" ExecFailed ;check if process failed to create
