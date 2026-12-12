@@ -30,7 +30,9 @@
 #include "msvc_utils.h"
 
 //Forward declaration
-static bool rtl_get_version(OSVERSIONINFOEXW *const osInfo);
+static bool get_os_version(OSVERSIONINFOEXW *const osInfo);
+static bool verify_os_version(const DWORD major, const DWORD minor, const WORD spack);
+static bool verify_os_buildNo(const DWORD build);
 
 //External vars
 extern bool g_bStdUtilsVerbose;
@@ -88,7 +90,7 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 	OSVERSIONINFOEXW osvi;
 
 	//Try GetVersionEx() first
-	if(rtl_get_version(&osvi) == FALSE)
+	if(get_os_version(&osvi) == FALSE)
 	{
 		if(g_bStdUtilsVerbose)
 		{
@@ -107,6 +109,22 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 	else
 	{
 		return false; /* Not running on Windows NT, unsupported operating system! */
+	}
+
+	//Workaround for "compatibility" mode
+	while ((*major < MAXBYTE) && verify_os_version(*major + 1, 0, 0))
+	{
+		*major += 1;
+		*spack = *minor = 0;
+	}
+	while ((*minor < MAXBYTE) && verify_os_version(*major, *minor + 1, 0))
+	{
+		*minor += 1;
+		*spack = 0;
+	}
+	while ((*spack < MAXBYTE) && verify_os_version(*major, *minor, *spack + 1))
+	{
+		*spack += 1;
 	}
 
 	//Enter critical section
@@ -157,7 +175,7 @@ bool get_real_os_buildNo(unsigned int *const buildNo)
 	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 
 	//Try GetVersionEx() first
-	if(rtl_get_version(&osvi) == FALSE)
+	if(get_os_version(&osvi) == FALSE)
 	{
 		if(g_bStdUtilsVerbose)
 		{
@@ -174,6 +192,15 @@ bool get_real_os_buildNo(unsigned int *const buildNo)
 	else
 	{
 		return false; /* Not running on Windows NT, unsupported operating system! */
+	}
+
+	//Workaround for "compatibility" mode
+	for(unsigned int step = 10000; step > 0; step /= 10)
+	{
+		while ((*buildNo <= (MAXDWORD - step)) && verify_os_buildNo(*buildNo + step))
+		{
+			*buildNo += step;
+		}
 	}
 
 	//Enter critical section
@@ -284,7 +311,7 @@ bool get_os_server_edition(bool *const bIsServer)
 	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 
 	//Check for server/workstation edition
-	if(rtl_get_version(&osvi))
+	if(get_os_version(&osvi))
 	{
 		switch(osvi.wProductType)
 		{
@@ -362,19 +389,27 @@ const TCHAR *get_os_release_name(const unsigned int major, const unsigned int mi
 //===========================================================================
 
 typedef LONG(__stdcall *RtlGetVersion)(LPOSVERSIONINFOEXW);
+typedef LONG(__stdcall *RtlVerifyVersionInfo)(LPOSVERSIONINFOEXW, ULONG, ULONGLONG);
+
+/*
+ * Initialize OSVERSIONINFOEXW structure
+ */
+static void initialize_OSVERSIONINFOEXW(OSVERSIONINFOEXW *const osInfo)
+{
+	memset(osInfo, 0, sizeof(OSVERSIONINFOEXW));
+	osInfo->dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
+}
 
 /*
  * Get OS version info
  */
-static bool rtl_get_version(OSVERSIONINFOEXW *const osInfo)
+static bool get_os_version(OSVERSIONINFOEXW *const osInfo)
 {
-	memset(osInfo, 0, sizeof(OSVERSIONINFOEXW));
-	osInfo->dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
-
 	if (const HMODULE ntdll = GetModuleHandleW(L"ntdll"))
 	{
 		if (const RtlGetVersion pRtlGetVersion = (RtlGetVersion) GetProcAddress(ntdll, "RtlGetVersion"))
 		{
+			initialize_OSVERSIONINFOEXW(osInfo);
 			if (pRtlGetVersion(osInfo) == 0)
 			{
 				return true;
@@ -383,7 +418,74 @@ static bool rtl_get_version(OSVERSIONINFOEXW *const osInfo)
 	}
 
 	//Fallback
+	initialize_OSVERSIONINFOEXW(osInfo);
 	return (GetVersionExW((LPOSVERSIONINFOW)osInfo) != FALSE);
+}
+
+/*
+ * Verify OS version info
+ */
+static bool _verify_os_version(OSVERSIONINFOEXW *const osInfo, const ULONG typeMask, const ULONGLONG condMask)
+{
+	if (const HMODULE ntdll = GetModuleHandleW(L"ntdll"))
+	{
+		if (const RtlVerifyVersionInfo pRtlVerifyVersionInfo = (RtlVerifyVersionInfo) GetProcAddress(ntdll, "RtlVerifyVersionInfo"))
+		{
+			if (pRtlVerifyVersionInfo(osInfo, typeMask, condMask) == 0)
+			{
+				return true;
+			}
+		}
+	}
+
+	//Fallback
+	return (VerifyVersionInfoW(osInfo, typeMask, condMask) != FALSE);
+}
+
+/*
+ * Verify a specific Windows version
+ */
+static bool verify_os_version(const DWORD major, const DWORD minor, const WORD spack)
+{
+	OSVERSIONINFOEXW osvi;
+	DWORDLONG dwlConditionMask = 0;
+
+	//Initialize the OSVERSIONINFOEX structure
+	initialize_OSVERSIONINFOEXW(&osvi);
+
+	//Fill the OSVERSIONINFOEX structure
+	osvi.dwMajorVersion    = major;
+	osvi.dwMinorVersion    = minor;
+	osvi.wServicePackMajor = spack;
+
+	//Initialize the condition mask
+	VER_SET_CONDITION(dwlConditionMask, VER_MAJORVERSION,     VER_GREATER_EQUAL);
+	VER_SET_CONDITION(dwlConditionMask, VER_MINORVERSION,     VER_GREATER_EQUAL);
+	VER_SET_CONDITION(dwlConditionMask, VER_SERVICEPACKMAJOR, VER_GREATER_EQUAL);
+
+	// Perform the test
+	return _verify_os_version(&osvi, VER_MAJORVERSION | VER_MINORVERSION | VER_SERVICEPACKMAJOR, dwlConditionMask);
+}
+
+/*
+ * Verify a specific Windows version
+ */
+static bool verify_os_buildNo(const DWORD build)
+{
+	OSVERSIONINFOEXW osvi;
+	DWORDLONG dwlConditionMask = 0;
+
+	//Initialize the OSVERSIONINFOEX structure
+	initialize_OSVERSIONINFOEXW(&osvi);
+
+	//Fill the OSVERSIONINFOEX structure
+	osvi.dwBuildNumber = build;
+
+	//Initialize the condition mask
+	VER_SET_CONDITION(dwlConditionMask, VER_BUILDNUMBER, VER_GREATER_EQUAL);
+
+	// Perform the test
+	return _verify_os_version(&osvi, VER_BUILDNUMBER, dwlConditionMask);
 }
 
 /*eof*/
