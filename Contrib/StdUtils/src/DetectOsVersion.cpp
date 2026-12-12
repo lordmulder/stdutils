@@ -48,6 +48,17 @@ static volatile unsigned int g_os_version_spack = 0;
 static volatile unsigned int g_os_version_build = 0;
 static volatile bool g_os_version_bOverride = false;
 
+// OS build-specific information
+typedef struct
+{
+	const DWORD build;
+	TCHAR name[32];
+}
+os_build_t;
+
+// The end-of-list marker
+#define OS_LIST_END { MAXDWORD, T("") }
+
 /*
  * Add with overflow protection
  */
@@ -300,69 +311,47 @@ const TCHAR *get_os_friendly_name(const unsigned int major, const unsigned int m
 		const TCHAR name_ws[32];
 		const TCHAR name_sv[32];
 	}
-	s_legacy_names[LEGACY_NAME_COUNT] =
+	s_legacy_names[LEGACY_NAME_COUNT + 1] =
 	{
-		{  4, 0, T("Windows NT 4.0"  ), T("Windows NT 4.0 (Server)") },
-		{  5, 0, T("Windows 2000"    ), T("Windows 2000 (Server)"  ) },
-		{  5, 1, T("Windows XP"      ), T("Windows XP (Server)"    ) },
-		{  5, 2, T("Windows XP (x64)"), T("Windows Server 2003"    ) },
-		{  6, 0, T("Windows Vista"   ), T("Windows Server 2008"    ) },
-		{  6, 1, T("Windows 7"       ), T("Windows Server 2008 R2" ) },
-		{  6, 2, T("Windows 8"       ), T("Windows Server 2012"    ) },
-		{  6, 3, T("Windows 8.1"     ), T("Windows Server 2012 R2" ) },
+		{ 4, 0, T("Windows NT 4.0"  ), T("Windows NT 4.0 (Server)") },
+		{ 5, 0, T("Windows 2000"    ), T("Windows 2000 (Server)"  ) },
+		{ 5, 1, T("Windows XP"      ), T("Windows XP (Server)"    ) },
+		{ 5, 2, T("Windows XP (x64)"), T("Windows Server 2003"    ) },
+		{ 6, 0, T("Windows Vista"   ), T("Windows Server 2008"    ) },
+		{ 6, 1, T("Windows 7"       ), T("Windows Server 2008 R2" ) },
+		{ 6, 2, T("Windows 8"       ), T("Windows Server 2012"    ) },
+		{ 6, 3, T("Windows 8.1"     ), T("Windows Server 2012 R2" ) },
+		{ 7, 0, T(""), T("") },
 	};
 
 	static const size_t WORKSTATION_NAME_COUNT = 2;
-	static const struct
-	{
-		const DWORD build;
-		const TCHAR name[32];
-	}
-	s_workstation_names[WORKSTATION_NAME_COUNT + 1] =
+	static const os_build_t s_workstation_names[WORKSTATION_NAME_COUNT + 1] =
 	{
 		{ 10240, T("Windows 10") },
 		{ 22000, T("Windows 11") },
-		{ MAXDWORD, T(""), }
+		OS_LIST_END
 	};
 
 	static const size_t SERVER_NAME_COUNT = 4;
-	static const struct
-	{
-		const DWORD build;
-		const TCHAR name[32];
-	}
-	s_server_names[SERVER_NAME_COUNT + 1] =
+	static const os_build_t s_server_names[SERVER_NAME_COUNT + 1] =
 	{
 		{ 14393, T("Windows Server 2016") },
 		{ 17763, T("Windows Server 2019") },
 		{ 20348, T("Windows Server 2022") },
 		{ 26100, T("Windows Server 2025") },
-		{ MAXDWORD, T(""), }
+		OS_LIST_END
 	};
 
-	if (major == 10)
+	if ((major == 10) && (minor == 0))
 	{
-		if(!server)
+		const size_t name_count = server ? SERVER_NAME_COUNT : WORKSTATION_NAME_COUNT;
+		const os_build_t *const names = server ? s_server_names : s_workstation_names;
+		for(size_t i = 0; i < name_count; i++)
 		{
-			for(size_t i = 0; i < WORKSTATION_NAME_COUNT; i++)
+			if((build >= names[i].build) && (build < names[i+1].build))
 			{
-				if((build >= s_workstation_names[i].build) && (build < s_workstation_names[i+1].build))
-				{
-					return s_workstation_names[i].name;
-				}
+				return &names[i].name[0];
 			}
-			return s_workstation_names[0].name;
-		}
-		else
-		{
-			for(size_t i = 0; i < SERVER_NAME_COUNT; i++)
-			{
-				if((build >= s_server_names[i].build) && (build < s_server_names[i+1].build))
-				{
-					return s_server_names[i].name;
-				}
-			}
-			return s_server_names[0].name;
 		}
 	}
 	else
@@ -420,18 +409,14 @@ bool get_os_server_edition(bool *const bIsServer)
 }
 
 /*
- * Get friendly name of the Windows 10 release ID
+ * Get friendly name of the Windows 10 release
  */
 const TCHAR *get_os_release_name(const unsigned int major, const unsigned int minor, const unsigned int build, const bool server)
 {
-	static const size_t NAME_COUNT_WIN10 = 14;
-	static const struct
+	static const size_t RELEASE_NAME_COUNT = 21;
+	static const os_build_t s_release_names[RELEASE_NAME_COUNT + 1] =
 	{
-		const DWORD build;
-		const TCHAR releaseName[32];
-	}
-	s_names_win10[NAME_COUNT_WIN10] =
-	{
+		// Win10
 		{ 10240, T("RTM" ) },
 		{ 10586, T("1511") },
 		{ 14393, T("1607") },
@@ -446,53 +431,35 @@ const TCHAR *get_os_release_name(const unsigned int major, const unsigned int mi
 		{ 19043, T("21H1") },
 		{ 19044, T("21H2") },
 		{ 19045, T("22H2") },
-	};
-
-	static const size_t NAME_COUNT_WIN11 = 7;
-	static const struct
-	{
-		const DWORD build;
-		const TCHAR releaseName[32];
-	}
-	s_names_win11[NAME_COUNT_WIN11] =
-	{
+		// Win11
 		{ 22000, T("RTM" ) },
 		{ 22621, T("22H2") },
 		{ 22631, T("23H2") },
 		{ 26100, T("24H2") },
 		{ 26200, T("25H2") },
 		{ 26300, T("26H2") },
-		{ 28000, T("26H1") }
+		{ 28000, T("26H1") },
+		//EOL
+		OS_LIST_END
 	};
 
-	if ((major == 10) && (minor == 0) && (!server))
+	if ((major == 10) && (minor == 0))
 	{
-		if (build < 22000)
+		if(server)
 		{
-			for(size_t i = 0; i < NAME_COUNT_WIN10; i++)
-			{
-				if(s_names_win10[i].build == build)
-				{
-					return s_names_win10[i].releaseName;
-				}
-			}
+			return T("server"); /* Windows Server does not have releases */
 		}
-		else
+		for(size_t i = 0; i < RELEASE_NAME_COUNT; i++)
 		{
-			for(size_t i = 0; i < NAME_COUNT_WIN11; i++)
+			if((build >= s_release_names[i].build) && (build < s_release_names[i+1].build))
 			{
-				if(s_names_win11[i].build == build)
-				{
-					return s_names_win11[i].releaseName;
-				}
+				return &s_release_names[i].name[0];
 			}
 		}
 		return T("unknown");
 	}
-	else
-	{
-		return T("unavail");
-	}
+
+	return T("unavail");
 }
 
 //===========================================================================
