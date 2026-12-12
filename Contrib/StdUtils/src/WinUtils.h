@@ -62,3 +62,27 @@ static bool FILE_EXISTS(const TCHAR *const filePath)
 	}
 	return true;
 }
+
+/*
+ * Pointer to unsigned int conversions
+ */
+#if defined(_M_IX86)
+#define PVOID_TO_UINT(_p) static_cast<unsigned int>(reinterpret_cast<uintptr_t>((_p)))
+#define UINT_TO_PVOID(_u) reinterpret_cast<PVOID>(static_cast<uintptr_t>((_u)))
+#endif
+
+/*
+ * HANDLE to unsigned int
+ */
+static unsigned int HANLDE_TO_UINT(const HANDLE handle)
+{
+	return PVOID_TO_UINT(handle);
+}
+
+/*
+ * unsigned int to HANDLE
+ */
+static HANDLE UINT_TO_HANDLE(const unsigned int value)
+{
+	return UINT_TO_PVOID(value);
+}

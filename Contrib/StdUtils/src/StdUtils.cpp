@@ -1052,7 +1052,7 @@ NSISFUNC(ExecShellWaitEx)
 		if(VALID_HANDLE(shInfo.hProcess))
 		{
 			TCHAR out[32];
-			SNPRINTF(out, 32, T("hProc:%08X"), shInfo.hProcess);
+			SNPRINTF(out, 32, T("hProc:%08X"), HANLDE_TO_UINT(shInfo.hProcess));
 			pushstring(out);
 			pushstring(_T("ok"));
 		}
@@ -1080,15 +1080,14 @@ NSISFUNC(WaitForProcEx)
 	MAKESTR(temp, g_stringsize);
 	popstringn(temp, 0);
 
-	HANDLE hProc = NULL;
-	int result = SSCANF(temp, T("hProc:%X"), &hProc);
-
 	DWORD dwExitCode = 0;
 	bool success = false;
+	unsigned int hProcValue = 0U;
 
-	if(result == 1)
+	if(SSCANF(temp, T("hProc:%X"), &hProcValue) == 1)
 	{
-		if(hProc != NULL)
+		const HANDLE hProc = UINT_TO_HANDLE(hProcValue);
+		if(VALID_HANDLE(hProc))
 		{
 			if(WaitForSingleObject(hProc, INFINITE) == WAIT_OBJECT_0)
 			{
@@ -1109,7 +1108,6 @@ NSISFUNC(WaitForProcEx)
 
 	DELETE_STR(temp, g_stringsize);
 }
-
 
 ///////////////////////////////////////////////////////////////////////////////
 // GET COMMAND-LINE PARAMS
