@@ -1,0 +1,97 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Restore VC Express 2010 ISO Image
+      id: iso-cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/VS2010Express.iso
+        key: VS2010Express_ISO
+    
+    - name: Restore VC Express 2010 SP1 Image
+      id: sp1-cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/VS2010SP1.iso
+        key: VS2010Express_SP1
+
+    - name: Download VC Express 2010 ISO Image
+      if: steps.iso-cache.outputs.cache-hit != 'true'
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        Invoke-WebRequest "https://archive.org/download/vs-2010-express-1/VS2010Express1.iso" -OutFile "${env:RUNNER_TEMP}\VS2010Express.iso"
+
+    - name: Download VC Express 2010 SP1 Image
+      if: steps.sp1-cache.outputs.cache-hit != 'true'
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        Invoke-WebRequest "https://archive.org/download/vs-2010-sp-1dvd-1/VS2010SP1dvd1.iso" -OutFile "${env:RUNNER_TEMP}\VS2010SP1.iso"
+
+    - name: Install VC Express 2010
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        Mount-DiskImage -ImagePath "${env:RUNNER_TEMP}\VS2010Express.iso"
+        $drive_letter = (Get-DiskImage "${env:RUNNER_TEMP}\VS2010Express.iso" | Get-Volume).DriveLetter
+        $process = Start-Process -FilePath "${drive_letter}:\VCExpress\setup.exe" -ArgumentList "/quiet /norestart" -Wait -PassThru
+        if ($process.ExitCode -ne 0) {
+          throw "VC Express installation failed: $($process.ExitCode)"
+        }
+
+    - name: Install VC Express 2010 SP-1
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        Mount-DiskImage -ImagePath "${env:RUNNER_TEMP}\VS2010SP1.iso"
+        $drive_letter = (Get-DiskImage "${env:RUNNER_TEMP}\VS2010SP1.iso" | Get-Volume).DriveLetter
+        $process = Start-Process -FilePath "${drive_letter}:\setup.exe" -ArgumentList "/quiet /norestart" -Wait -PassThru
+        if ($process.ExitCode -ne 0) {
+          throw "VC Express SP-1 installation failed: $($process.ExitCode)"
+        }
+
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        fetch-tags: true
+
+    - name: Build Plug-in DLL
+      shell: cmd
+      run: |
+        setlocal enabledelayedexpansion
+        call "C:\Program Files (x86)\Microsoft Visual Studio 10.0\VC\vcvarsall.bat" x86
+        for %%c in (ANSI,Unicode,Tiny) do (
+          MSBuild /property:Configuration=Release_%%c /property:Platform=Win32 /target:Rebuild /verbosity:normal Contrib\StdUtils\StdUtils.sln
+          if !errorlevel! neq 0 exit /b !errorlevel!
+        )
+
+    - name: Create BUILD_INFO
+      shell: cmd
+      run: |
+        call "C:\Program Files (x86)\Microsoft Visual Studio 10.0\VC\vcvarsall.bat" x86
+        set GIT_REVISION=
+        for /f "usebackq delims=" %%a in (`git describe --long --always --dirty --broken `) do (
+          set "GIT_REVISION=%%~a"
+        )
+        echo Git revision: %GIT_REVISION%> Plugins\BUILD_INFO.txt
+        cl 2>&1 | findstr /I /C:"Compiler Version" >> Plugins\BUILD_INFO.txt
+        echo.>> Plugins\BUILD_INFO.txt
+        echo Built on %DATE%, at %TIME%.>> Plugins\BUILD_INFO.txt
+        copy /Y LGPL.txt Plugins\COPYING.txt
+
+    - name: Upload Build Artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: stdutils-plugin
+        path: Plugins
+        retention-days: 90

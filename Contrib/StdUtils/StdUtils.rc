@@ -1,6 +1,6 @@
 // Microsoft Visual C++ generated resource script.
+#include <winresrc.h>
 #include "src\Resource.h"
-#include <winres.h>
 
 // English (United Kingdom) resources
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_UK
