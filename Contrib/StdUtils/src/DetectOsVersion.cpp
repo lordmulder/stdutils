@@ -44,6 +44,7 @@ static volatile unsigned int g_os_version_major = 0;
 static volatile unsigned int g_os_version_minor = 0;
 static volatile unsigned int g_os_version_spack = 0;
 static volatile unsigned int g_os_version_build = 0;
+static volatile unsigned int g_os_edition_state = 0;
 
 // OS build-specific information
 typedef struct
@@ -55,6 +56,10 @@ os_build_t;
 
 // The end-of-list marker
 #define OS_LIST_END { MAXDWORD, T("") }
+
+// OS editions
+#define OS_EDITION_WORKSTATION 1
+#define OS_EDITION_SERVER 2
 
 /*
  * Determine the *real* Windows version
@@ -296,6 +301,19 @@ bool get_os_server_edition(bool *const bIsServer)
 {
 	bool success = false;
 
+	//Enter critical section
+	MutexLocker lock(&g_pStdUtilsMutex);
+
+	//Already initialized?
+	if((g_os_edition_state == OS_EDITION_WORKSTATION) || (g_os_edition_state == OS_EDITION_SERVER))
+	{
+		*bIsServer = (g_os_edition_state == OS_EDITION_SERVER);
+		return true;
+	}
+
+	//Temporary unlock
+	lock.unlock();
+
 	//Initialize local variables
 	OSVERSIONINFOEXW osvi;
 
@@ -314,6 +332,15 @@ bool get_os_server_edition(bool *const bIsServer)
 			*bIsServer = false;
 			break;
 		}
+	}
+
+	//Enter critical section
+	lock.relock();
+
+	//Save the results
+	if(g_os_edition_state == 0)
+	{
+		g_os_edition_state = (*bIsServer) ? OS_EDITION_SERVER : OS_EDITION_WORKSTATION;
 	}
 
 	return success;
