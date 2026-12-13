@@ -56,19 +56,10 @@ os_build_t;
 #define OS_LIST_END { MAXDWORD, T("") }
 
 /*
- * Add with overflow protection
- */
-static inline DWORD SAFE_ADD(const DWORD &a, const DWORD &b, const DWORD &limit = MAXDWORD)
-{
-	return ((a >= limit) || (b >= limit) || ((limit - a) <= b)) ? limit : (a + b);
-}
-
-/*
  * Determine the *real* Windows version
  */
 bool get_real_os_version(unsigned int *const major, unsigned int *const minor, unsigned int *const spack)
 {
-	static const DWORD MAX_VALUE = 0xFFFF;
 	*major = *minor = *spack = 0;
 	
 	//Enter critical section
@@ -90,7 +81,7 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 	OSVERSIONINFOEXW osvi;
 
 	//Try GetVersionEx() first
-	if(get_os_version(&osvi) == FALSE)
+	if(!get_os_version(&osvi))
 	{
 		if(g_bStdUtilsVerbose)
 		{
@@ -153,7 +144,6 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
  */
 bool get_real_os_buildNo(unsigned int *const buildNo)
 {
-	static const DWORD MAX_BUILDNO = (((DWORD)~((DWORD)0)) >> 1);
 	*buildNo = 0;
 	
 	//Enter critical section
@@ -171,11 +161,9 @@ bool get_real_os_buildNo(unsigned int *const buildNo)
 
 	//Initialize local variables
 	OSVERSIONINFOEXW osvi;
-	memset(&osvi, 0, sizeof(OSVERSIONINFOEXW));
-	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 
 	//Try GetVersionEx() first
-	if(get_os_version(&osvi) == FALSE)
+	if(!get_os_version(&osvi))
 	{
 		if(g_bStdUtilsVerbose)
 		{
@@ -307,8 +295,6 @@ bool get_os_server_edition(bool *const bIsServer)
 
 	//Initialize local variables
 	OSVERSIONINFOEXW osvi;
-	memset(&osvi, 0, sizeof(OSVERSIONINFOEXW));
-	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEXW);
 
 	//Check for server/workstation edition
 	if(get_os_version(&osvi))
