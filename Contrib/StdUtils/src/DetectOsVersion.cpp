@@ -24,14 +24,15 @@
 
 #include <climits>
 
-#include "UnicodeSupport.h"
 #include "DetectOsVersion.h"
+#include "WinUtils.h"
+#include "UnicodeSupport.h"
 #include "Mutex.h"
 #include "msvc_utils.h"
 
 //Forward declaration
 static bool get_os_version(OSVERSIONINFOEXW *const osInfo);
-static bool verify_os_version(const DWORD major, const DWORD minor, const WORD spack);
+static bool verify_os_version(const DWORD major, const DWORD minor, const DWORD spack);
 static bool verify_os_buildNo(const DWORD build);
 
 //External vars
@@ -61,7 +62,7 @@ os_build_t;
 bool get_real_os_version(unsigned int *const major, unsigned int *const minor, unsigned int *const spack)
 {
 	*major = *minor = *spack = 0;
-	
+
 	//Enter critical section
 	MutexLocker lock(&g_pStdUtilsMutex);
 
@@ -103,19 +104,20 @@ bool get_real_os_version(unsigned int *const major, unsigned int *const minor, u
 	}
 
 	//Workaround for "compatibility" mode
-	while ((*major < MAXBYTE) && verify_os_version(*major + 1, 0, 0))
+	unsigned int nextVer[3];
+	while ((*major <= MAXBYTE) && verify_os_version(nextVer[0] = *major + 1, 0, 0))
 	{
-		*major += 1;
+		*major = nextVer[0];
 		*spack = *minor = 0;
 	}
-	while ((*minor < MAXBYTE) && verify_os_version(*major, *minor + 1, 0))
+	while ((*minor <= MAXBYTE) && verify_os_version(*major, nextVer[1] = *minor + 1, 0))
 	{
-		*minor += 1;
+		*minor = nextVer[1];
 		*spack = 0;
 	}
-	while ((*spack < MAXBYTE) && verify_os_version(*major, *minor, *spack + 1))
+	while ((*spack <= MAXBYTE) && verify_os_version(*major, *minor, nextVer[2] = *spack + 1))
 	{
-		*spack += 1;
+		*spack = nextVer[2];
 	}
 
 	//Enter critical section
@@ -183,11 +185,12 @@ bool get_real_os_buildNo(unsigned int *const buildNo)
 	}
 
 	//Workaround for "compatibility" mode
+	unsigned int nextBuild;
 	for(unsigned int step = 10000; step > 0; step /= 10)
 	{
-		while ((*buildNo <= (MAXDWORD - step)) && verify_os_buildNo(*buildNo + step))
+		while ((*buildNo <= (MAXDWORD - step)) && verify_os_buildNo(nextBuild = *buildNo + step))
 		{
-			*buildNo += step;
+			*buildNo = nextBuild;
 		}
 	}
 
@@ -374,6 +377,8 @@ const TCHAR *get_os_release_name(const unsigned int major, const unsigned int mi
 // INTERNAL FUNCTIONS
 //===========================================================================
 
+#define STATUS_SUCCESS ((LONG)0)
+
 typedef LONG(__stdcall *RtlGetVersion)(LPOSVERSIONINFOEXW);
 typedef LONG(__stdcall *RtlVerifyVersionInfo)(LPOSVERSIONINFOEXW, ULONG, ULONGLONG);
 
@@ -396,7 +401,7 @@ static bool get_os_version(OSVERSIONINFOEXW *const osInfo)
 		if (const RtlGetVersion pRtlGetVersion = (RtlGetVersion) GetProcAddress(ntdll, "RtlGetVersion"))
 		{
 			initialize_OSVERSIONINFOEXW(osInfo);
-			if (pRtlGetVersion(osInfo) == 0)
+			if (pRtlGetVersion(osInfo) == STATUS_SUCCESS)
 			{
 				return true;
 			}
@@ -405,33 +410,30 @@ static bool get_os_version(OSVERSIONINFOEXW *const osInfo)
 
 	//Fallback
 	initialize_OSVERSIONINFOEXW(osInfo);
-	return (GetVersionExW((LPOSVERSIONINFOW)osInfo) != FALSE);
+	return BOOLIFY(GetVersionExW((LPOSVERSIONINFOW)osInfo));
 }
 
 /*
  * Verify OS version info
  */
-static bool _verify_os_version(OSVERSIONINFOEXW *const osInfo, const ULONG typeMask, const ULONGLONG condMask)
+static bool _verify_version_info(OSVERSIONINFOEXW *const osInfo, const ULONG typeMask, const ULONGLONG condMask)
 {
 	if (const HMODULE ntdll = GetModuleHandleW(L"ntdll"))
 	{
 		if (const RtlVerifyVersionInfo pRtlVerifyVersionInfo = (RtlVerifyVersionInfo) GetProcAddress(ntdll, "RtlVerifyVersionInfo"))
 		{
-			if (pRtlVerifyVersionInfo(osInfo, typeMask, condMask) == 0)
-			{
-				return true;
-			}
+			return (pRtlVerifyVersionInfo(osInfo, typeMask, condMask) == STATUS_SUCCESS);
 		}
 	}
 
 	//Fallback
-	return (VerifyVersionInfoW(osInfo, typeMask, condMask) != FALSE);
+	return BOOLIFY(VerifyVersionInfoW(osInfo, typeMask, condMask));
 }
 
 /*
  * Verify a specific Windows version
  */
-static bool verify_os_version(const DWORD major, const DWORD minor, const WORD spack)
+static bool verify_os_version(const DWORD major, const DWORD minor, const DWORD spack)
 {
 	OSVERSIONINFOEXW osvi;
 	DWORDLONG dwlConditionMask = 0;
@@ -440,9 +442,9 @@ static bool verify_os_version(const DWORD major, const DWORD minor, const WORD s
 	initialize_OSVERSIONINFOEXW(&osvi);
 
 	//Fill the OSVERSIONINFOEX structure
-	osvi.dwMajorVersion    = major;
-	osvi.dwMinorVersion    = minor;
-	osvi.wServicePackMajor = spack;
+	osvi.dwMajorVersion = major;
+	osvi.dwMinorVersion = minor;
+	osvi.wServicePackMajor = (spack <= MAXWORD) ? static_cast<WORD>(spack) : MAXWORD;
 
 	//Initialize the condition mask
 	VER_SET_CONDITION(dwlConditionMask, VER_MAJORVERSION,     VER_GREATER_EQUAL);
@@ -450,7 +452,7 @@ static bool verify_os_version(const DWORD major, const DWORD minor, const WORD s
 	VER_SET_CONDITION(dwlConditionMask, VER_SERVICEPACKMAJOR, VER_GREATER_EQUAL);
 
 	// Perform the test
-	return _verify_os_version(&osvi, VER_MAJORVERSION | VER_MINORVERSION | VER_SERVICEPACKMAJOR, dwlConditionMask);
+	return _verify_version_info(&osvi, VER_MAJORVERSION | VER_MINORVERSION | VER_SERVICEPACKMAJOR, dwlConditionMask);
 }
 
 /*
@@ -471,7 +473,7 @@ static bool verify_os_buildNo(const DWORD build)
 	VER_SET_CONDITION(dwlConditionMask, VER_BUILDNUMBER, VER_GREATER_EQUAL);
 
 	// Perform the test
-	return _verify_os_version(&osvi, VER_BUILDNUMBER, dwlConditionMask);
+	return _verify_version_info(&osvi, VER_BUILDNUMBER, dwlConditionMask);
 }
 
 /*eof*/

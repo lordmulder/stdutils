@@ -1047,7 +1047,7 @@ NSISFUNC(ExecShellWaitEx)
 	shInfo.lpParameters = (_tcslen(args) > 0) ? args : NULL;
 	shInfo.nShow = SW_SHOWNORMAL;
 
-	if(ShellExecuteEx(&shInfo) != FALSE)
+	if(ShellExecuteEx(&shInfo))
 	{
 		if(VALID_HANDLE(shInfo.hProcess))
 		{
@@ -1091,7 +1091,7 @@ NSISFUNC(WaitForProcEx)
 		{
 			if(WaitForSingleObject(hProc, INFINITE) == WAIT_OBJECT_0)
 			{
-				success = (GetExitCodeProcess(hProc, &dwExitCode) != FALSE);
+				success = BOOLIFY(GetExitCodeProcess(hProc, &dwExitCode));
 			}
 			CloseHandle(hProc);
 		}

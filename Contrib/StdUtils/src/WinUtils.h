@@ -86,3 +86,8 @@ static HANDLE UINT_TO_HANDLE(const unsigned int value)
 {
 	return UINT_TO_PVOID(value);
 }
+
+/*
+ * BOOL to bool
+ */
+#define BOOLIFY(_x) (!!(_x))
