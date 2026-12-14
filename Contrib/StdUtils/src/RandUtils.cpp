@@ -24,20 +24,30 @@
 #include "Mutex.h"
 #include "UnicodeSupport.h"
 #include "msvc_utils.h"
-#include <intrin.h> 
+#include <intrin.h>
+
+//External
+extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
 
 //Prototype
 typedef BOOLEAN (__stdcall *TRtlGenRandom)(PVOID RandomBuffer, ULONG RandomBufferLength);
 
+//Counter
+static volatile long s_counter = 0;
+
 //State
-static volatile long s_secure_rand_init = 0;
+static volatile bool s_rand_initflag = false;
 static TRtlGenRandom s_pRtlGenRandom = NULL;
 
 //Helper macro
-#define MKRAND() (((static_cast<unsigned int>(rand()) & 0xFFFF) << 16) | (static_cast<unsigned int>(rand()) & 0xFFFF))
+#define _MRAND() (((static_cast<unsigned int>(rand()) & 0xFFFF) << 16) | (static_cast<unsigned int>(rand()) & 0xFFFF))
+
+///////////////////////////////////////////////////////////////////////////////
+// INTERNAL FUNCTIONS
+///////////////////////////////////////////////////////////////////////////////
 
 /* Robert Jenkins' 96 bit Mix Function */
-static inline unsigned int mix_function(unsigned int a, unsigned int b, unsigned int c)
+static unsigned int _mix(unsigned int a, unsigned int b, unsigned int c)
 {
 	a=a-b;  a=a-c;  a=a^(c >> 13);
 	b=b-c;  b=b-a;  b=b^(a <<  8);
@@ -51,87 +61,120 @@ static inline unsigned int mix_function(unsigned int a, unsigned int b, unsigned
 	return c;
 }
 
-/* make seed value */
-static inline unsigned int make_seed(void)
+/* get a clock-specific seed */
+static inline unsigned int _timestamp(void)
 {
-	return mix_function(static_cast<unsigned int>(time(NULL)), static_cast<unsigned int>(clock()), static_cast<unsigned int>(_getpid()));
+	FILETIME filetime;
+	GetSystemTimeAsFileTime(&filetime);
+	return _mix(filetime.dwHighDateTime, filetime.dwLowDateTime, GetTickCount());
+}
+
+/* seed the fallback rand() function with a hard-to-predict seed */
+static inline void legacy_init(void)
+{
+	srand(_mix(_timestamp(), _getpid(), _InterlockedIncrement(&s_counter)));
 }
 
 /* fallback rand() function */
-static inline unsigned int fallback_rand(void)
+static inline unsigned int legacy_rand(void)
 {
-	unsigned int rand_val = make_seed();
-	for(int i = 0; i < 42; ++i)
+	unsigned int rand_val = 0xB7E15162;
+	for(int i = 0; i < 3; ++i)
 	{
-		rand_val = mix_function(rand_val, MKRAND(), MKRAND());
-		rand_val = mix_function(MKRAND(), rand_val, MKRAND());
-		rand_val = mix_function(MKRAND(), MKRAND(), rand_val);
+		rand_val = _mix(rand_val, _MRAND(), _MRAND());
+		rand_val = _mix(_MRAND(), rand_val, _MRAND());
+		rand_val = _mix(_MRAND(), _MRAND(), rand_val);
 	}
 	return rand_val;
 }
 
 /* initialize random */
-static inline void init_rand(void)
+static TRtlGenRandom initialize_rand(void)
 {
-	long state;
-	while((state = _InterlockedCompareExchange(&s_secure_rand_init, -1, 0 )) != 0)
+	MutexLocker locker(&g_pStdUtilsMutex);
+
+	if(s_rand_initflag)
 	{
-		if(state > 0)
-		{
-			return; /*already initialized*/
-		}
+		return s_pRtlGenRandom;
 	}
 
-	srand(make_seed());
+	TRtlGenRandom pRtlGenRandom = NULL;
+
+	locker.unlock();
 
 	if(const HMODULE advapi32 = GetModuleHandle(T("Advapi32.dll")))
 	{
-		s_pRtlGenRandom = reinterpret_cast<TRtlGenRandom>(GetProcAddress(advapi32, "SystemFunction036"));
+		pRtlGenRandom = reinterpret_cast<TRtlGenRandom>(GetProcAddress(advapi32, "SystemFunction036"));
 	}
 
-	_InterlockedExchange(&s_secure_rand_init, 1);
+	locker.relock();
+
+	if(!s_rand_initflag)
+	{
+		s_pRtlGenRandom = pRtlGenRandom;
+		s_rand_initflag = true;
+	}
+	else
+	{
+		pRtlGenRandom = s_pRtlGenRandom;
+	}
+
+	return pRtlGenRandom;
 }
 
-/* return the next random number in range [0..UNIT_MAX] */
+///////////////////////////////////////////////////////////////////////////////
+// PUBLIC FUNCTIONS
+///////////////////////////////////////////////////////////////////////////////
+
+/* return the next random number in range [0..UINT_MAX] */
 unsigned int next_rand(void)
 {
-	init_rand();
-
-	if(s_pRtlGenRandom)
+	if(const TRtlGenRandom pRtlGenRandom = initialize_rand())
 	{
 		unsigned int rnd;
-		if(s_pRtlGenRandom(&rnd, sizeof(unsigned int)))
+		if(pRtlGenRandom(&rnd, sizeof(unsigned int)))
 		{
 			return rnd;
 		}
 	}
 
 	/*fallback implementation*/
-	return fallback_rand();
+	legacy_init();
+	return legacy_rand();
 }
 
 /* fill buffer with randomized bytes */
 void rand_bytes(BYTE *const buffer, const size_t size)
 {
-	init_rand();
-
-	if(s_pRtlGenRandom)
+	if((!buffer) || (size < 1))
 	{
-		if(s_pRtlGenRandom(buffer, size))
+		return;
+	}
+
+	if(size > ULONG_MAX)
+	{
+		FatalAppExit(0, T("Specified size exceeds the allowed maximum!"));
+		return;
+	}
+
+	if(const TRtlGenRandom pRtlGenRandom = initialize_rand())
+	{
+		if(pRtlGenRandom(buffer, size))
 		{
 			return; /*success*/
 		}
 	}
 
 	/*fallback implementation*/
-	unsigned int rnd;
+	unsigned int temp = 0;
+	legacy_init();
 	for(size_t i = 0; i < size; ++i)
 	{
 		if(!(i & 3U))
 		{
-			rnd = fallback_rand();
+			temp = legacy_rand();
 		}
-		buffer[i] = (unsigned char)(rnd & 0xFF);
-		rnd >>= 8;
+		buffer[i] = (unsigned char)(temp & 0xFF);
+		temp >>= 8;
 	}
 }
