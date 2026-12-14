@@ -7,8 +7,12 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
+
+    # --------------------------------------------------------------
+    # Restore prerequisites from cache
+    # --------------------------------------------------------------
+    
     - name: Restore VC Express 2010 ISO Image
       id: iso-cache
       uses: actions/cache@v5
@@ -23,6 +27,17 @@ jobs:
         path: ${{ runner.temp }}/VS2010SP1.iso
         key: VS2010Express_SP1
 
+    - name: Restore Unicode NSIS
+      id: nsi-cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/nsis-2.50.0-Unicode-setup.exe
+        key: Unicode NSIS_2500
+
+    # --------------------------------------------------------------
+    # Download prerequisites
+    # --------------------------------------------------------------
+
     - name: Download VC Express 2010 ISO Image
       if: steps.iso-cache.outputs.cache-hit != 'true'
       shell: powershell
@@ -36,6 +51,17 @@ jobs:
       run: |
         $ErrorActionPreference = "Stop"
         Invoke-WebRequest "https://archive.org/download/vs-2010-sp-1dvd-1/VS2010SP1dvd1.iso" -OutFile "${env:RUNNER_TEMP}\VS2010SP1.iso"
+
+    - name: Download Unicode NSIS
+      if: steps.nsi-cache.outputs.cache-hit != 'true'
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        Invoke-WebRequest "https://github.com/jimpark/unsis/releases/download/2.50.0/nsis-2.50.0-Unicode-setup.exe" -OutFile "${env:RUNNER_TEMP}\nsis-2.50.0-Unicode-setup.exe"
+
+    # --------------------------------------------------------------
+    # Install prerequisites
+    # --------------------------------------------------------------
 
     - name: Install VC Express 2010
       shell: powershell
@@ -59,13 +85,26 @@ jobs:
           throw "VC Express SP-1 installation failed: $($process.ExitCode)"
         }
 
+    - name: Install Unicode NSIS
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        $process = Start-Process -FilePath "${env:RUNNER_TEMP}\nsis-2.50.0-Unicode-setup.exe" -ArgumentList "/S" -Wait -PassThru
+        if ($process.ExitCode -ne 0) {
+          throw "Unicode NSIS installation failed: $($process.ExitCode)"
+        }
+
+    # --------------------------------------------------------------
+    # Checkout and build
+    # --------------------------------------------------------------
+
     - name: Checkout
       uses: actions/checkout@v7
       with:
         fetch-depth: 0
         fetch-tags: true
 
-    - name: Build Plug-in DLL
+    - name: Build Plug-in DLLs
       shell: cmd
       run: |
         setlocal enabledelayedexpansion
@@ -75,7 +114,7 @@ jobs:
           if !errorlevel! neq 0 exit /b !errorlevel!
         )
 
-    - name: Create BUILD_INFO
+    - name: Create BUILD_INFO File
       shell: cmd
       run: |
         call "C:\Program Files (x86)\Microsoft Visual Studio 10.0\VC\vcvarsall.bat" x86
@@ -83,15 +122,32 @@ jobs:
         for /f "usebackq delims=" %%a in (`git describe --long --always --dirty --broken `) do (
           set "GIT_REVISION=%%~a"
         )
-        echo Git revision: %GIT_REVISION%> Plugins\BUILD_INFO.txt
-        cl 2>&1 | findstr /I /C:"Compiler Version" >> Plugins\BUILD_INFO.txt
-        echo.>> Plugins\BUILD_INFO.txt
-        echo Built on %DATE%, at %TIME%.>> Plugins\BUILD_INFO.txt
-        copy /Y LGPL.txt Plugins\COPYING.txt
+
+        echo Git revision: %GIT_REVISION%> .BUILD_INFO.txt
+        cl 2>&1 | findstr /I /C:"Compiler Version" >> .BUILD_INFO.txt
+        echo.>> .BUILD_INFO.txt
+        echo Built on %DATE%, at %TIME%.>> .BUILD_INFO.txt
+
+    - name: Build Examples
+      shell: cmd
+      run: |
+        setlocal enabledelayedexpansion
+        set "PATH=C:\Program Files (x86)\NSIS\Unicode;%PATH%"
+        for %%i in (Examples\StdUtils\*.nsi) do (
+          makensis "%%~fi"
+          if !errorlevel! neq 0 exit /b !errorlevel!
+        )
+
+    # --------------------------------------------------------------
+    # Packaging
+    # --------------------------------------------------------------
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v7
       with:
-        name: stdutils-plugin
-        path: Plugins
+        name: StdUtils-${{ github.run_number }}-${{ github.sha }}
         retention-days: 90
+        path: |
+          *.txt
+          Plugins/**/*.dll
+          Examples/StdUtils/*.exe
