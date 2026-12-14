@@ -34,7 +34,7 @@
 
 <p>This plug-in provides access to a number of "standard" functions from the <a href="http://en.wikipedia.org/wiki/C_standard_library">C Standard Library</a>, which programmers are used to from C/C++ and other "high level" languages, but which are <i>not</i> normally available in NSIS. In order to keep the plug-in size as small as possible and for maximum compatibility, the Visual C++ Runtime v6.0 "MSVCRT.DLL" is used, which is an integral part of all versions of Windows (since Windows 2000). This means that the C++ Runtime neither needs to be shipped as a separate DLL nor does it need to be linked <i>statically</i> into the plug-in.
 <p>Many additional functions, <i>not</i> directly related to the C Standard Library, have been added over the years: For example, this plug-in provides a number convenience functions to deal with <i>strings</i>, such as trimming whitespace or validating a given file name. There also are some functions to conveniently access the <i>command-line parameters</i> that have been passed to the installer. Furthermore, there is a wrapper for the <a href="http://msdn.microsoft.com/en-us/library/windows/desktop/bb762164%28v=vs.85%29.aspx">SHFileOperation</a> function, which can be used to <i>copy or move files</i> using the Windows Shell, as well as a function to efficiently <i>append</i> the contents of one file to another file. Moreover, the plug-in provides a method for launching programs in a <i>non-elevated</i> way (aka "user mode") from an installer that is running in <i>elevated</i> context (aka "admin mode"). In addition to that, there is a set of functions that can be used to detect the <i>real</i> Windows version that the installer is running on, which still work correctly/reliably on Windows 8.1 (and later) where Microsoft has <i style="color:darkred">broken</i> the GetVersionEx() system function. And, as if this wasn't enough, the plug-in can compute the <i>cryptographic hash</i> of a given file or text message, using various state-of-the-art hash functions, including SHA-{1,2,3}. Last but not least, the plug-in provides a variant of <tt>ExecShell</tt> with "wait for process termination" feature, based on <a href="http://msdn.microsoft.com/en-us/library/windows/desktop/bb762154%28v=vs.85%29.aspx">ShellExecuteEx</a>, as well as a function for invoking "shell verbs" &ndash; useful for programmatically <i>pinning shortcuts to the Taskbar</i>.</p>
-<p>Overall I use this plug-in as my "Swiss Army Knife" for all the small things I needed in my NSIS-based installers but that NSIS didn't provide out-of-the-box. <b>ANSI</b> <i>and</i> <b>Unicode</b> builds are provided. Supports all Windows versions, starting with <b>Windows XP</b>.</p>
+<p>Overall I use this plug-in as my "Swiss Army Knife" for all the small things I needed in my NSIS-based installers but that NSIS didn't provide out-of-the-box. <b>ANSI</b> <i>and</i> <b>Unicode</b> builds are provided. Supports all Windows versions, starting with <b>Windows XP (SP-3)</b>.</p>
 
 <br>
 
@@ -1248,17 +1248,18 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 
 <p>The source codes for the StdUtils plug-in are available from the code repository at:</p>
 <ul>
-	<li><tt>https://github.com/lordmulder/stdutils.git</tt> (<a href="https://github.com/lordmulder/stdutils">Browse</a> | <a href="https://github.com/lordmulder/stdutils/commits/master">History</a>)
-	<li><tt>https://gitlab.com/stdutils-plug-in-for-nsis/stdutils-plug-in-for-nsis.git</tt> (<a href="https://gitlab.com/stdutils-plug-in-for-nsis/stdutils-plug-in-for-nsis/tree/master">Browse</a> | <a href="https://gitlab.com/stdutils-plug-in-for-nsis/stdutils-plug-in-for-nsis/commits/master">History</a>)
-	<li><tt>https://bitbucket.org/muldersoft/stdutils.git</tt> (<a href="https://bitbucket.org/muldersoft/stdutils/src">Browse</a> | <a href="https://bitbucket.org/muldersoft/stdutils/commits">History</a>)
+	<li><a href="https://github.com/lordmulder/stdutils">https://github.com/lordmulder/stdutils</a>
+	<li><a href="https://gitlab.com/stdutils-plug-in-for-nsis/stdutils-plug-in-for-nsis">https://gitlab.com/stdutils-plug-in-for-nsis/stdutils-plug-in-for-nsis</a>
+	<li><a href="https://codeberg.org/MuldeR/stdutils">https://codeberg.org/MuldeR/stdutils</a>
+	<li><a href="https://app.assembla.com/spaces/stdutils">https://app.assembla.com/spaces/stdutils</a>
 </ul>
 
 <p><br>You can download pre-compiled binaries (i.e. ready-to-use DLL files) of the plug-in from here:</p>
 <ul>
 	<li><a href="https://github.com/lordmulder/stdutils/releases/latest">https://github.com/lordmulder/stdutils/releases/latest</a>
 	<li><a href="http://sourceforge.net/projects/muldersoft/files/StdUtils-Plugin%20%28NSIS%29/">http://sourceforge.net/projects/muldersoft/files/StdUtils-Plugin%20%28NSIS%29/</a>
-	<li><a href="https://bitbucket.org/muldersoft/stdutils/downloads/">https://bitbucket.org/muldersoft/stdutils/downloads/</a>
-	<li><a href="https://www.mediafire.com/folder/ixmdy3afe7673/StdUtils-Plugin">https://www.mediafire.com/folder/ixmdy3afe7673/StdUtils-Plugin</a>
+	<li><a href="https://codeberg.org/MuldeR/stdutils/releases">https://codeberg.org/MuldeR/stdutils/releases</a>
+	<li><a href="https://app.assembla.com/spaces/stdutils/documents">https://app.assembla.com/spaces/stdutils/documents</a>
 </ul>
 
 <br>
@@ -1268,13 +1269,13 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 <a name="8d7f91f6"></a><h1>Help & Support</h1>
 
 <p>For help and support, please use the "NSIS Discussion" sub-forum of the Winamp forums:<br>
-<a href="http://forums.winamp.com/forumdisplay.php?f=65">http://forums.winamp.com/forumdisplay.php?f=65</a></p>
+<a href="https://forums.winamp.com/forum/developer-center/nsis-discussion">https://forums.winamp.com/forum/developer-center/nsis-discussion</a></p>
 
 <p>If you have any <i>feature requests</i> or <i>bug reports</i>, please submit them directly to our GitHub bug-tracker:<br>
 <a href="https://github.com/lordmulder/stdutils/issues">https://github.com/lordmulder/stdutils/issues</a></p>
 
 <p>Also you may wish to check the official NSIS Wiki for the latest information and updates:<br>
-<a href="http://nsis.sourceforge.net/StdUtils_plug-in">http://nsis.sourceforge.net/StdUtils_plug-in</a></p>
+<a href="https://nsis.sourceforge.io/StdUtils_plug-in">https://nsis.sourceforge.io/StdUtils_plug-in</a></p>
 
 <br>
 
@@ -1283,18 +1284,25 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 <a name="53c38996"></a><h1>Version History</h1>
 
 <ul>
-	<li><b>Version 1.15, 2026-12-10</b>
+	<li><b>1.16, 2026-12-14</b>
+	<ul>
+		<li>Various optimizations to the <tt>${StdUtils.GetParameter}</tt> and <tt>${StdUtils.ParameterStr}</tt> functions.
+		<li>Various optimizations to the <tt>${StdUtils.GetRealOSVersion}</tt> and <tt>${StdUtils.GetRealOSBuildNo}</tt> functions.
+		<li>Various optimizations to the <tt>${StdUtils.Rand}</tt> and <tt>${StdUtils.RandBytes}</tt> functions.
+		<li>Minor fixes and improvements.
+	</ul>
+	<li><b>1.15, 2026-12-10</b>
 	<ul>
 		<li>Fixed a possible memory corruption in the handling of command-line arguments.
 		<li>Added support for correctly detecting newer release versions of Windows 10 and Windows 11.
 		<li>Minor fixes and improvements.
 	</ul>
-	<li><b>Version 1.14, 2018-10-27</b>
+	<li><b>1.14, 2018-10-27</b>
 	<ul>
 		<li>Added new function <tt>${StdUtils.GetOSReleaseName}</tt> to get the release name of Windows 10 (e.g. "Redstone 5").
 		<li>Minor fixes and improvements.
 	</ul>
-	<li><b>Version 1.13, 2018-03-29</b>
+	<li><b>1.13, 2018-03-29</b>
 	<ul>
 		<li>Added new function <tt>${StdUtils.RandBytes}</tt> to generate a sequence of pseudo-random bytes.
 		<li>Added new functions <tt>${StdUtils.ProtectStr}</tt> and <tt>${StdUtils.UnprotectStr}</tt> to encrypt/decrypt strings using the <a href="https://msdn.microsoft.com/en-us/library/ms995355.aspx">DPAPI</a>.
@@ -1302,7 +1310,7 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 		<li>Added new function <tt>${StdUtils.ValidDomainName}</tt> to validate a given domain name string.
 		<li>Various "internal" improvements to the pseudorandom number generator (<tt>${StdUtils.Rand*}</tt>) functions.
 	</ul>
-	<li><b>Version 1.12, 2017-12-12</b>
+	<li><b>1.12, 2017-12-12</b>
 	<ul>
 		<li>Added new function <tt>${StdUtils.SplitPath}</tt> to split a given path into separate components.
 		<li>Added new function <tt>${StdUtils.GetDrivePart}</tt> to get the <i>drive letter</i> component of a given path.
@@ -1311,7 +1319,7 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 		<li>Added new function <tt>${StdUtils.GetExtensionPart}</tt> to get the <i>file extension</i> component of a given path.
 		<li>Added new function <tt>${StdUtils.GetOSReleaseId}</tt> to get the "Release Id" of Windows 10 (supersedes the "Service Pack" number)
 	</ul>
-	<li><b>Version 1.11, 2017-04-17</b>
+	<li><b>1.11, 2017-04-17</b>
 	<ul>
 		<li>Added new functions <tt>${StdUtils.NormalizePath}</tt> and <tt>${StdUtils.GetParentPath}</tt> for processing path strings
 		<li>The <tt>GetParameter</tt> and <tt>TestParameter</tt> functions now recognizes the <tt>--name=value</tt> format <i>in addition</i> to the <tt>/name=value</tt> format.
@@ -1319,24 +1327,24 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 		<li>The <tt>GetRealOSName</tt> function now returns the name of the corresponding Windows Server edition, if we are running on a Server edition.
 		<li>Minor fixes and improvements.
 	</ul>
-	<li><b>Version 1.10, 2016-05-14</b>
+	<li><b>1.10, 2016-05-14</b>
 	<ul>
 		<li>Using a simpler and (hopefully) more reliable approach in <tt>GetRealOSVersion</tt> function.
 		<li>Minor fixes and improvements.
 	</ul>
-	<li><b>Version 1.09, 2015-11-16</b>
+	<li><b>1.09, 2015-11-16</b>
 	<ul>
 		<li>Modified the <tt>InvokeShellVerb</tt> function in order to make Startmenu pinning work on Windows 10.
 		<li>Silently ignore unknown NSIS callback message values.
 	</ul>
 	<br>
-	<li><b>Version 1.08, released 2015-10-10</b>
+	<li><b>1.08, released 2015-10-10</b>
 	<ul>
 		<li>Modified the <tt>InvokeShellVerb</tt> function in order to make Taskbar pinning work on Windows 10.
 		<li>Some code refactoring and clean-up has been applied.
 	</ul>
 	<br>
-	<li><b>Version 1.07, released 2015-08-16</b>
+	<li><b>1.07, released 2015-08-16</b>
 	<ul>
 		<li>Added new functions <tt>HashText</tt> and <tt>HashFile</tt>, which can be used to compute the cryptographic hash of the given file or string
 		<li>Added new functions <tt>ValidFileName</tt> and <tt>ValidPathSpec</tt>, which can be used to test if a string is a valid file name or a valid full path
@@ -1346,7 +1354,7 @@ project, please see &lt;http://www.apache.org/&gt;.</pre>
 		<li>Added new functions <tt>TimerCreate</tt> and <tt>TimerDestroy</tt>, which can be used to create a new window timer or stop an existing one.
 	</ul>
 	<br>
-	<li><b>Version 1.06, released 2015-06-14</b>
+	<li><b>1.06, released 2015-06-14</b>
 	<ul>
 		<li>Added new workaround to make the <tt>GetRealOSVersion</tt>, <tt>GetRealOSName</tt> and <tt>VerifyOSVersion</tt> functions work correctly on Windows 10<br>
 			Microsoft has <u>broken</u> the <tt>VerifyVersionInfo()</tt> API in Windows 10, so we need to read the version of <tt>kernel32.dll</tt> directly now
