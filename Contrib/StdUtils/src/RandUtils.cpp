@@ -28,6 +28,7 @@
 
 //External
 extern RTL_CRITICAL_SECTION g_pStdUtilsMutex;
+extern HINSTANCE g_StdUtilsInstance;
 
 //Prototype
 typedef BOOLEAN (__stdcall *TRtlGenRandom)(PVOID RandomBuffer, ULONG RandomBufferLength);
@@ -38,9 +39,6 @@ static volatile long s_counter = 0;
 //State
 static volatile bool s_rand_initflag = false;
 static TRtlGenRandom s_pRtlGenRandom = NULL;
-
-//Helper macro
-#define _MRAND() (((static_cast<unsigned int>(rand()) & 0xFFFF) << 16) | (static_cast<unsigned int>(rand()) & 0xFFFF))
 
 ///////////////////////////////////////////////////////////////////////////////
 // INTERNAL FUNCTIONS
@@ -62,30 +60,33 @@ static unsigned int _mix(unsigned int a, unsigned int b, unsigned int c)
 }
 
 /* get a clock-specific seed */
-static inline unsigned int _timestamp(void)
+static inline unsigned int _seed_time(void)
 {
 	FILETIME filetime;
 	GetSystemTimeAsFileTime(&filetime);
 	return _mix(filetime.dwHighDateTime, filetime.dwLowDateTime, GetTickCount());
 }
 
+/* get a process-specific seed */
+static inline unsigned int _seed_proc(void)
+{
+	const unsigned int hInstance = static_cast<unsigned int>(reinterpret_cast<uintptr_t>(g_StdUtilsInstance));
+	return _mix(_getpid(), __threadid(), hInstance);
+}
+
 /* seed the fallback rand() function with a hard-to-predict seed */
 static inline void legacy_init(void)
 {
-	srand(_mix(_timestamp(), _getpid(), _InterlockedIncrement(&s_counter)));
+	srand(_mix(_seed_time(), _seed_proc(), _InterlockedIncrement(&s_counter)));
 }
 
 /* fallback rand() function */
 static inline unsigned int legacy_rand(void)
 {
-	unsigned int rand_val = 0xB7E15162;
-	for(int i = 0; i < 3; ++i)
-	{
-		rand_val = _mix(rand_val, _MRAND(), _MRAND());
-		rand_val = _mix(_MRAND(), rand_val, _MRAND());
-		rand_val = _mix(_MRAND(), _MRAND(), rand_val);
-	}
-	return rand_val;
+	return
+		((static_cast<unsigned int>(rand()) & 0x7FFu) << 21) |
+		((static_cast<unsigned int>(rand()) & 0x7FFu) << 10) |
+		((static_cast<unsigned int>(rand()) & 0x3FFu));
 }
 
 /* initialize random */
